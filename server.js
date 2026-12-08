@@ -256,6 +256,37 @@ app.post("/api/orders/:id/confirm", wrap(async (req, res) => {
 }));
 
 // ------------------------------------------------------------------ espace cabine
+// Inscription publique : la cabine reste « en attente » jusqu'à validation par l'administration
+app.post("/api/cabine/inscription", wrap(async (req, res) => {
+  if (limited("inscription:" + req.ip, 5, 3600e3)) return fail(res, 429, "Trop d'inscriptions. Réessayez plus tard.");
+  const b = req.body || {};
+  const name = String(b.name || "").trim().slice(0, 60);
+  const gerant = String(b.gerant || "").trim().slice(0, 60);
+  const commune = String(b.commune || "").trim().slice(0, 60);
+  const phone = ciPhone(b.phone);
+  const wave = b.wavePhone ? ciPhone(b.wavePhone) : null;
+  const pin = String(b.pin || "");
+  const ops = cleanOps(b.operators);
+  if (!name) return fail(res, 400, "Nom de la cabine requis.");
+  if (!gerant) return fail(res, 400, "Nom du gérant requis.");
+  if (!commune) return fail(res, 400, "Commune ou quartier requis.");
+  if (!phone) return fail(res, 400, "Numéro ivoirien invalide.");
+  if (b.wavePhone && !wave) return fail(res, 400, "Numéro Wave invalide.");
+  if (!/^\d{4,6}$/.test(pin)) return fail(res, 400, "Code secret de 4 à 6 chiffres.");
+  if (!ops) return fail(res, 400, "Choisissez au moins un opérateur.");
+  const salt = crypto.randomBytes(16).toString("hex");
+  try {
+    await db.q(
+      `INSERT INTO cabines(name, phone, pin_hash, pin_salt, operators, active, pending, gerant, commune, wave_phone)
+       VALUES ($1,$2,$3,$4,$5,FALSE,TRUE,$6,$7,$8)`,
+      [name, phone, hashPin(pin, salt), salt, ops, gerant, commune, wave || phone]);
+    res.json({ ok: true });
+  } catch (e) {
+    if (String(e.message).includes("unique") || e.code === "23505") return fail(res, 409, "Ce numéro est déjà inscrit.");
+    throw e;
+  }
+}));
+
 app.post("/api/cabine/login", wrap(async (req, res) => {
   const phone = ciPhone(req.body && req.body.phone);
   const pin = String((req.body && req.body.pin) || "");
@@ -269,6 +300,7 @@ app.post("/api/cabine/login", wrap(async (req, res) => {
     hit(kPhone, 15 * 60e3); hit(kIp, 15 * 60e3);
     return fail(res, 401, "Numéro ou code incorrect.");
   }
+  if (c.pending) return fail(res, 403, "Votre inscription est en cours de validation. Nous vous appelons très vite.");
   if (!c.active) return fail(res, 403, "Cette cabine est désactivée.");
   const token = newToken();
   await db.q(
@@ -405,8 +437,9 @@ app.post("/api/admin/login", wrap(async (req, res) => {
 
 app.get("/api/admin/status", needAdmin(async (req, res) => {
   const online = await db.q(
-    `SELECT COUNT(*)::int AS n FROM cabines WHERE active AND available AND last_seen_at > now() - interval '30 seconds'`);
-  res.json({ persistent: db.persistent, mode: db.mode, cabinesEnLigne: online.rows[0].n, delai: DELAI });
+    `SELECT COUNT(*) FILTER (WHERE active AND available AND last_seen_at > now() - interval '30 seconds')::int AS n,
+            COUNT(*) FILTER (WHERE pending)::int AS attente FROM cabines`);
+  res.json({ persistent: db.persistent, mode: db.mode, cabinesEnLigne: online.rows[0].n, cabinesEnAttente: online.rows[0].attente, delai: DELAI });
 }));
 
 function adminOrderView(o) {
@@ -477,8 +510,9 @@ app.post("/api/admin/orders/:id/action", needAdmin(async (req, res) => {
 app.get("/api/admin/cabines", needAdmin(async (req, res) => {
   const r = await db.q(
     `SELECT c.id, c.name, c.phone, c.operators, c.active, c.available, c.last_seen_at, c.created_at,
+       c.pending, c.gerant, c.commune, c.wave_phone,
        (c.available AND c.last_seen_at > now() - interval '30 seconds') AS en_ligne
-     FROM cabines c ORDER BY c.id`);
+     FROM cabines c ORDER BY c.pending DESC, c.id`);
   res.json(r.rows);
 }));
 
@@ -512,6 +546,16 @@ app.post("/api/admin/cabines", needAdmin(async (req, res) => {
 app.patch("/api/admin/cabines/:id", needAdmin(async (req, res) => {
   const id = Number.parseInt(req.params.id, 10);
   const b = req.body || {};
+  if (b.decision === "valider") {
+    const r = await db.q("UPDATE cabines SET pending=FALSE, active=TRUE WHERE id=$1 AND pending RETURNING id", [id]);
+    if (!r.rows[0]) return fail(res, 409, "Cette demande a déjà été traitée.");
+    return res.json({ ok: true });
+  }
+  if (b.decision === "refuser") {
+    const r = await db.q("DELETE FROM cabines WHERE id=$1 AND pending RETURNING id", [id]);
+    if (!r.rows[0]) return fail(res, 409, "Cette demande a déjà été traitée.");
+    return res.json({ ok: true });
+  }
   if (typeof b.active === "boolean") {
     await db.q("UPDATE cabines SET active=$2, available = available AND $2 WHERE id=$1", [id, b.active]);
     if (!b.active) await db.q("DELETE FROM sessions WHERE role='cabine' AND cabine_id=$1", [id]);
@@ -533,11 +577,11 @@ app.patch("/api/admin/cabines/:id", needAdmin(async (req, res) => {
 
 app.get("/api/admin/settlements", needAdmin(async (req, res) => {
   const r = await db.q(
-    `SELECT c.id, c.name, c.phone,
+    `SELECT c.id, c.name, c.phone, c.wave_phone,
        COALESCE((SELECT SUM(amount + commission) FROM orders WHERE cabine_id=c.id AND status='terminee'),0)::int AS du,
        COALESCE((SELECT SUM(amount + commission) FROM orders WHERE cabine_id=c.id AND status='effectuee'),0)::int AS en_attente,
        COALESCE((SELECT SUM(amount) FROM settlements WHERE cabine_id=c.id),0)::int AS regle
-     FROM cabines c ORDER BY c.id`);
+     FROM cabines c WHERE NOT c.pending ORDER BY c.id`);
   const hist = await db.q(
     `SELECT s.*, c.name FROM settlements s JOIN cabines c ON c.id=s.cabine_id ORDER BY s.created_at DESC LIMIT 50`);
   res.json({

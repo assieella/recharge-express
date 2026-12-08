@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FE4E00">
+<title>Devenir cabine partenaire — Recharge Express</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@300;400;600;700&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="app">
+
+  <section class="screen active" id="s-form" aria-label="Inscription cabine">
+    <div class="home-head">
+      <p class="brand">Recharge Express</p>
+      <h1>Devenez cabine partenaire</h1>
+      <p class="meta" style="margin-top:.75rem;font-size:1rem">Recevez sur votre téléphone les commandes de crédit et de forfaits des clients en ligne.</p>
+    </div>
+    <div class="how" style="padding-top:.25rem">
+      <h2>Comment ça marche&nbsp;?</h2>
+      <ol>
+        <li><span>1</span>Inscrivez votre cabine</li>
+        <li><span>2</span>Nous vous appelons pour valider</li>
+        <li><span>3</span>Acceptez les commandes et rechargez</li>
+        <li><span>4</span>TAPA vous rembourse chaque recharge confirmée</li>
+      </ol>
+      <p class="hint" style="margin-top:1rem">Vous rechargez depuis votre stock habituel et gardez votre marge d'opérateur.</p>
+    </div>
+
+    <form class="body form" id="form" style="padding-top:0">
+      <div class="field"><label for="fName">Nom de la cabine</label>
+        <input type="text" id="fName" maxlength="60" placeholder="Ex. Cabine Chez Awa" autocomplete="organization"></div>
+      <div class="field"><label for="fGerant">Nom du gérant</label>
+        <input type="text" id="fGerant" maxlength="60" autocomplete="name"></div>
+      <div class="field"><label for="fCommune">Commune ou quartier</label>
+        <input type="text" id="fCommune" maxlength="60" placeholder="Ex. Yopougon Niangon"></div>
+      <div class="field"><label for="fPhone">Numéro de téléphone de la cabine</label>
+        <div class="tel-group"><span class="cc">+225</span><input type="tel" id="fPhone" inputmode="numeric" maxlength="18" placeholder="07 00 00 00 00" autocomplete="tel-national"></div>
+        <p class="hint">Il servira pour vous connecter.</p></div>
+      <div class="field"><label for="fWave">Numéro Wave pour être payé</label>
+        <div class="tel-group"><span class="cc">+225</span><input type="tel" id="fWave" inputmode="numeric" maxlength="18" placeholder="Le même si vide"></div></div>
+      <div class="field"><span class="legend">Opérateurs que vous vendez</span>
+        <div class="checks">
+          <label><input type="checkbox" name="fOps" value="orange" checked> Orange</label>
+          <label><input type="checkbox" name="fOps" value="mtn" checked> MTN</label>
+          <label><input type="checkbox" name="fOps" value="moov" checked> Moov</label>
+        </div></div>
+      <div class="field"><label for="fPin">Choisissez un code secret (4 à 6 chiffres)</label>
+        <input type="password" id="fPin" inputmode="numeric" maxlength="6" autocomplete="new-password" style="font-size:1.4rem;letter-spacing:.3em">
+        <p class="hint">Gardez-le pour vous : il protège votre espace cabine.</p></div>
+      <p class="err" id="err" hidden></p>
+      <button class="cta" type="submit">Inscrire ma cabine</button>
+      <a class="hint" href="/cabine" style="text-align:center">Déjà inscrit&nbsp;? Se connecter</a>
+    </form>
+  </section>
+
+  <section class="screen" id="s-done" aria-label="Inscription envoyée">
+    <div class="done">
+      <div class="mark" aria-hidden="true">✓</div>
+      <h2>Inscription envoyée</h2>
+      <p>Merci&nbsp;! Notre équipe vous appelle pour valider votre cabine. Ensuite, connectez-vous avec votre numéro et votre code secret.</p>
+      <a class="cta" href="/cabine" style="margin-top:1rem">Aller à l'espace cabine</a>
+    </div>
+  </section>
+
+  <p class="legal page-legal">Cette plateforme est la propriété de TAPA CONSEIL.</p>
+</div>
+<script src="/common.js"></script>
+<script>
+["#fPhone", "#fWave"].forEach((s) => $(s).addEventListener("input", (e) => { e.target.value = fmtPhone(ciDigits(e.target.value)); }));
+$("#form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const err = $("#err"), btn = $("#form button[type=submit]");
+  err.hidden = true; btn.disabled = true;
+  try {
+    const wave = ciDigits($("#fWave").value);
+    await api("/api/cabine/inscription", { method: "POST", body: {
+      name: $("#fName").value, gerant: $("#fGerant").value, commune: $("#fCommune").value,
+      phone: ciDigits($("#fPhone").value), wavePhone: wave || null, pin: $("#fPin").value,
+      operators: $$("input[name=fOps]:checked").map((x) => x.value)
+    } });
+    $("#s-form").classList.remove("active"); $("#s-done").classList.add("active"); window.scrollTo(0, 0);
+  } catch (x) { err.textContent = x.message; err.hidden = false; }
+  finally { btn.disabled = false; }
+});
+</script>
+</body>
+</html>

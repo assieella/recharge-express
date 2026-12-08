@@ -37,7 +37,7 @@
     <p class="notice" id="dbWarn" hidden style="margin:1rem 1rem 0;border-color:var(--blaze)">Base de données temporaire : les commandes seront perdues à la prochaine mise à jour. Ajoutez PostgreSQL sur Railway.</p>
     <nav class="navtabs" aria-label="Sections">
       <button data-tab="t-orders" aria-pressed="true">Commandes<span class="count" id="todoCount" hidden></span></button>
-      <button data-tab="t-cabines" aria-pressed="false">Cabines</button>
+      <button data-tab="t-cabines" aria-pressed="false">Cabines<span class="count" id="pendCount" hidden></span></button>
       <button data-tab="t-settle" aria-pressed="false">Règlements</button>
       <button data-tab="t-summary" aria-pressed="false">Bilan</button>
     </nav>
@@ -80,7 +80,7 @@
             </div></div>
           <p class="err" id="cabErr" hidden></p>
           <button class="btn" type="submit" style="justify-self:start">Ajouter la cabine</button>
-          <p class="meta">Donnez au gérant le lien <b id="cabLink"></b>, son numéro et son code.</p>
+          <p class="meta">Donnez au gérant le lien <b id="cabLink"></b>, son numéro et son code. Les gérants peuvent aussi s'inscrire seuls sur <b id="joinLink"></b>.</p>
         </form>
         <div class="list" id="cabList"></div>
       </div>

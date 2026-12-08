@@ -122,7 +122,7 @@ async function act(id, action) {
   loadOrders();
 }
 
-let lastSig = "";
+let lastSig = "", lastPending = 0;
 async function loadOrders() {
   try {
     const [data, st] = await Promise.all([call("/api/admin/orders"), call("/api/admin/status")]);
@@ -130,6 +130,9 @@ async function loadOrders() {
     delai = st.delai;
     $("#who").textContent = `${st.cabinesEnLigne} cabine(s) en ligne`;
     $("#dbWarn").hidden = st.persistent;
+    $("#pendCount").textContent = st.cabinesEnAttente; $("#pendCount").hidden = !st.cabinesEnAttente;
+    if (st.cabinesEnAttente > lastPending && !firstLoad) alerte.ring("Recharge Express", "Nouvelle cabine à valider");
+    lastPending = st.cabinesEnAttente;
     // On ne redessine pas pendant qu'un bouton attend sa confirmation
     if ($(".btn.armed")) return;
     const sig = JSON.stringify(data.active.map((o) => [o.id, o.status, o.incident])) + data.recent.length;
@@ -143,6 +146,7 @@ async function loadOrders() {
 // ---------------------------------------------------------------- cabines
 $("#cPhone").addEventListener("input", (e) => { e.target.value = fmtPhone(ciDigits(e.target.value)); });
 $("#cabLink").textContent = location.origin + "/cabine";
+$("#joinLink").textContent = location.origin + "/devenir-cabine";
 $("#cabForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const err = $("#cabErr"); err.hidden = true;
@@ -160,12 +164,26 @@ $("#cabForm").addEventListener("submit", async (e) => {
 async function loadCabines() {
   try {
     const list = await call("/api/admin/cabines");
-    $("#cabList").innerHTML = list.length ? list.map((c) => {
+    const pend = list.filter((c) => c.pending);
+    $("#pendCount").textContent = pend.length; $("#pendCount").hidden = !pend.length;
+    const pendHtml = pend.map((c) => `
+      <div class="card hot" data-pend="${c.id}">
+        <div class="card-head"><b>${esc(c.name)}</b><span class="status-pill paiement_a_verifier">Inscription à valider</span></div>
+        <p class="meta">Gérant : <b>${esc(c.gerant || "")}</b> · ${esc(c.commune || "")}</p>
+        <p class="meta">Téléphone : <b>${fmtPhone(c.phone)}</b> · Wave : <b>${fmtPhone(c.wave_phone || c.phone)}</b></p>
+        <p class="meta">Opérateurs : ${c.operators.split(",").map((k) => OP_NAMES[k]).join(", ")} · inscrite le ${heure(c.created_at)}</p>
+        <div class="actions">
+          <a class="btn line" href="tel:+225${c.phone}">Appeler</a>
+          <button class="btn go" data-decide="valider">Valider</button>
+          <button class="btn stop" data-decide="refuser">Refuser</button>
+        </div></div>`).join("");
+    const actives = list.filter((c) => !c.pending);
+    $("#cabList").innerHTML = pendHtml + (actives.length ? actives.map((c) => {
       const ops = c.operators.split(",");
       return `<div class="card" data-cab="${c.id}">
         <div class="card-head"><b>${esc(c.name)}</b>
           <span class="status-pill ${c.active ? (c.en_ligne ? "terminee" : "annulee") : "a_verifier"}">${c.active ? (c.en_ligne ? "En ligne" : "Hors ligne") : "Désactivée"}</span></div>
-        <p class="meta">${fmtPhone(c.phone)} · vue à ${c.last_seen_at ? heure(c.last_seen_at) : "jamais"}</p>
+        <p class="meta">${fmtPhone(c.phone)}${c.commune ? " · " + esc(c.commune) : ""}${c.gerant ? " · " + esc(c.gerant) : ""} · vue à ${c.last_seen_at ? heure(c.last_seen_at) : "jamais"}</p>
         <div class="checks">${Object.keys(OP_NAMES).map((k) =>
           `<label><input type="checkbox" data-op="${k}" ${ops.includes(k) ? "checked" : ""}> ${OP_NAMES[k]}</label>`).join("")}</div>
         <div class="actions">
@@ -173,9 +191,19 @@ async function loadCabines() {
           <input type="text" inputmode="numeric" maxlength="6" placeholder="Nouveau code" data-pin style="max-width:9rem;padding:.5rem .8rem">
           <button class="btn line" data-setpin>Changer le code</button>
         </div></div>`;
-    }).join("") : `<p class="empty">Aucune cabine. Commencez par créer la vôtre.</p>`;
+    }).join("") : `<p class="empty">Aucune cabine. Commencez par créer la vôtre.</p>`);
+    $$("[data-pend]").forEach((card) => $$("[data-decide]", card).forEach((b) => {
+      const run = async () => {
+        try {
+          await call(`/api/admin/cabines/${card.dataset.pend}`, { method: "PATCH", body: { decision: b.dataset.decide } });
+          toast(b.dataset.decide === "valider" ? "Cabine validée. Elle peut se connecter." : "Inscription refusée.");
+          loadCabines();
+        } catch (e) { toast(e.message); }
+      };
+      if (b.dataset.decide === "refuser") twoStep(b, "Confirmer le refus", run); else b.addEventListener("click", run);
+    }));
     $$("[data-cab]").forEach((card) => {
-      const id = card.dataset.cab, c = list.find((x) => String(x.id) === id);
+      const id = card.dataset.cab, c = actives.find((x) => String(x.id) === id);
       $$("[data-op]", card).forEach((cb) => cb.addEventListener("change", async () => {
         const ops = $$("[data-op]:checked", card).map((x) => x.dataset.op);
         try { await call(`/api/admin/cabines/${id}`, { method: "PATCH", body: { operators: ops } }); toast("Opérateurs mis à jour."); }
@@ -200,7 +228,7 @@ async function loadSettle() {
     $("#settleNote").textContent = `« Dû » = recharges terminées (confirmées). Frais de transfert estimés à ${Math.round(d.tauxReglement * 1000) / 10} % du montant réglé.`;
     $("#settleList").innerHTML = d.cabines.length ? d.cabines.map((c) => `
       <div class="card" data-set="${c.id}">
-        <div class="card-head"><b>${esc(c.name)}</b><span class="meta">${fmtPhone(c.phone)}</span></div>
+        <div class="card-head"><b>${esc(c.name)}</b><span class="meta">Wave : ${fmtPhone(c.wave_phone || c.phone)}</span></div>
         <div class="tiles">
           <div class="tile"><span>Dû</span><b>${fcfa(c.du)}</b></div>
           <div class="tile"><span>Réglé</span><b>${fcfa(c.regle)}</b></div>
