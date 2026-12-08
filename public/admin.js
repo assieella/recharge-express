@@ -1,0 +1,274 @@
+// Espace administration
+let token = store.get("adminToken");
+let known = new Set(), firstLoad = true, pollTimer = null, offset = 0, delai = 120;
+
+function showScreen(id) { $$(".screen").forEach((s) => s.classList.toggle("active", s.id === id)); }
+
+$("#loginForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const err = $("#loginErr"); err.hidden = true;
+  try {
+    const r = await api("/api/admin/login", { method: "POST", body: { password: $("#lPwd").value } });
+    token = r.token; store.set("adminToken", token); $("#lPwd").value = "";
+    start();
+  } catch (x) { err.textContent = x.message; err.hidden = false; }
+});
+function logout() { token = null; store.del("adminToken"); clearInterval(pollTimer); showScreen("s-login"); }
+async function call(path, opts = {}) {
+  try { return await api(path, { ...opts, token }); }
+  catch (e) { if (e.status === 401) { logout(); toast(e.message); } throw e; }
+}
+
+// ---------------------------------------------------------------- onglets
+let tab = "t-orders";
+$$("#s-main > .navtabs button").forEach((b) => b.addEventListener("click", () => {
+  tab = b.dataset.tab;
+  $$("#s-main > .navtabs button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  ["t-orders", "t-cabines", "t-settle", "t-summary"].forEach((t) => ($("#" + t).hidden = t !== tab));
+  if (tab === "t-orders") loadOrders();
+  if (tab === "t-cabines") loadCabines();
+  if (tab === "t-settle") loadSettle();
+  if (tab === "t-summary") loadSummary();
+}));
+$("#soundBtn").addEventListener("click", () => { alerte.unlock(); alerte.ring(); $("#soundBtn").hidden = true; });
+
+// ---------------------------------------------------------------- commandes
+function head(o) {
+  return `<div class="card-head"><span class="op-tag ${o.operator}">${OP_NAMES[o.operator]}</span><b>n° ${o.numero}</b>
+    <span class="status-pill ${o.status}">${esc(o.statusLabel)}</span></div>`;
+}
+function lineOrder(o) {
+  const quoi = o.kind === "credit" ? `${fcfa(o.amount)} de crédit` : `<b>${esc(o.label)}</b> (${fcfa(o.amount)})`;
+  return `<p class="meta">${quoi} pour <b>${fmtPhone(o.phone)}</b> · total payé ${fcfa(o.total)}</p>`;
+}
+function cabineLine(o) {
+  return o.cabineName ? `<p class="meta">Cabine : <b>${esc(o.cabineName)}</b> (${fmtPhone(o.cabinePhone)})${o.reference ? ` · réf. <b>${esc(o.reference)}</b>` : ""}</p>` : "";
+}
+function btn(id, action, label, cls = "", confirmLabel = "") {
+  return `<button class="btn ${cls}" data-id="${id}" data-action="${action}" ${confirmLabel ? `data-confirm="${esc(confirmLabel)}"` : ""}>${label}</button>`;
+}
+
+function renderOrders(data) {
+  const now = Date.now() + offset;
+  const by = (s) => data.active.filter((o) => o.status === s);
+  const pay = by("paiement_a_verifier"), inc = by("a_verifier"), unpaid = by("attente_paiement");
+  const active = data.active.filter((o) => ["disponible", "attribuee", "effectuee"].includes(o.status));
+
+  $("#gPay").innerHTML = pay.length ? pay.map((o) => `
+    <div class="card hot">${head(o)}
+      <div class="card-head"><span class="big-amount">${fcfa(o.total)}</span><span class="meta">il y a ${depuis(o.paidClaimedAt, now)}</span></div>
+      <p class="meta">Payé depuis le Wave <b>${o.wavePhone ? fmtPhone(o.wavePhone) : "non précisé"}</b></p>
+      ${lineOrder(o)}
+      <div class="actions">${btn(o.id, "paiement_recu", "Paiement reçu", "go")}${btn(o.id, "annuler", "Annuler", "stop", "Confirmer l'annulation")}</div>
+    </div>`).join("") : `<p class="empty">Aucun paiement à vérifier.</p>`;
+
+  $("#gIncident").innerHTML = inc.length ? inc.map((o) => {
+    const delaiDepasse = o.incident === "delai";
+    const msg = delaiDepasse
+      ? `La cabine n'a pas validé dans le délai. Appelez-la avant toute action.`
+      : `Le client dit ne pas avoir reçu sa recharge.`;
+    const acts = delaiDepasse
+      ? btn(o.id, "recharge_faite", "La cabine a rechargé", "go") +
+        btn(o.id, "remettre_disponible", "Pas rechargé : redonner aux cabines", "line", "Confirmer : la recharge n'a pas été faite")
+      : btn(o.id, "terminer", "Recharge bien reçue", "go", "Confirmer : recharge vérifiée") +
+        btn(o.id, "remettre_disponible", "Pas reçue : redonner aux cabines", "line", "Confirmer : la recharge n'a pas été faite");
+    return `<div class="card alert">${head(o)}<p class="err">${msg}</p>${lineOrder(o)}${cabineLine(o)}
+      <p class="meta">Client : Wave ${o.wavePhone ? fmtPhone(o.wavePhone) : "non précisé"}</p>
+      <div class="actions">${acts}${btn(o.id, "annuler", "Annuler et rembourser", "stop", "Confirmer l'annulation")}</div></div>`;
+  }).join("") : `<p class="empty">Aucun incident.</p>`;
+
+  $("#gActive").innerHTML = active.length ? active.map((o) => {
+    let info = "", acts = "";
+    if (o.status === "disponible") {
+      info = `<p class="meta">En attente d'une cabine depuis ${depuis(o.paidAt, now)}</p>`;
+      acts = btn(o.id, "annuler", "Annuler", "stop", "Confirmer l'annulation");
+    } else if (o.status === "attribuee") {
+      const left = Math.max(0, Math.round((new Date(o.acceptedAt).getTime() + delai * 1000 - now) / 1000));
+      info = cabineLine(o) + `<p class="meta">Temps restant : ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}</p>`;
+    } else {
+      info = cabineLine(o) + `<p class="meta">Attente du client depuis ${depuis(o.doneAt, now)}</p>`;
+      acts = btn(o.id, "terminer", "Terminer pour le client", "line", "Confirmer : terminer");
+    }
+    return `<div class="card">${head(o)}${lineOrder(o)}${info}${acts ? `<div class="actions">${acts}</div>` : ""}</div>`;
+  }).join("") : `<p class="empty">Rien en cours.</p>`;
+
+  $("#unpaidCount").textContent = unpaid.length ? `(${unpaid.length})` : "";
+  $("#gUnpaid").innerHTML = unpaid.length ? unpaid.map((o) => `
+    <div class="card">${head(o)}${lineOrder(o)}<p class="meta">Créée à ${heure(o.createdAt)} · Wave ${o.wavePhone ? fmtPhone(o.wavePhone) : "non précisé"}</p>
+      <div class="actions">${btn(o.id, "paiement_recu", "Paiement reçu", "go")}${btn(o.id, "annuler", "Annuler", "stop", "Confirmer l'annulation")}</div></div>`).join("")
+    : `<p class="meta">Aucune.</p>`;
+
+  $("#gRecent").innerHTML = data.recent.length ? data.recent.map((o) => `
+    <div class="row-line"><span>n° ${o.numero} · ${OP_NAMES[o.operator]} · ${o.kind === "credit" ? "Crédit" : esc(o.label)} · ${fmtPhone(o.phone)} · <span class="status-pill ${o.status}">${esc(o.statusLabel)}</span>${o.cabineName ? " · " + esc(o.cabineName) : ""}</span><b>${fcfa(o.total)}</b></div>`).join("")
+    : `<p class="meta">Aucune pour le moment.</p>`;
+
+  $$("[data-action]").forEach((b) => {
+    const run = () => act(b.dataset.id, b.dataset.action);
+    if (b.dataset.confirm) twoStep(b, b.dataset.confirm, run);
+    else b.addEventListener("click", async () => { b.disabled = true; await run(); });
+  });
+
+  const todo = pay.length + inc.length;
+  $("#todoCount").textContent = todo; $("#todoCount").hidden = !todo;
+  const fresh = [...pay, ...inc].filter((o) => !known.has(o.id + o.status));
+  [...pay, ...inc].forEach((o) => known.add(o.id + o.status));
+  if (fresh.length && !firstLoad) alerte.ring("Recharge Express", fresh[0].status === "a_verifier" ? "Incident à vérifier" : "Paiement à vérifier");
+  firstLoad = false;
+}
+
+async function act(id, action) {
+  try { await call(`/api/admin/orders/${id}/action`, { method: "POST", body: { action } }); toast("C'est fait."); }
+  catch (e) { toast(e.message); }
+  loadOrders();
+}
+
+let lastSig = "";
+async function loadOrders() {
+  try {
+    const [data, st] = await Promise.all([call("/api/admin/orders"), call("/api/admin/status")]);
+    offset = new Date(data.serverTime).getTime() - Date.now();
+    delai = st.delai;
+    $("#who").textContent = `${st.cabinesEnLigne} cabine(s) en ligne`;
+    $("#dbWarn").hidden = st.persistent;
+    // On ne redessine pas pendant qu'un bouton attend sa confirmation
+    if ($(".btn.armed")) return;
+    const sig = JSON.stringify(data.active.map((o) => [o.id, o.status, o.incident])) + data.recent.length;
+    if (sig !== lastSig || data.active.some((o) => ["disponible", "attribuee", "effectuee", "paiement_a_verifier"].includes(o.status))) {
+      lastSig = sig;
+      renderOrders(data);
+    }
+  } catch (e) {}
+}
+
+// ---------------------------------------------------------------- cabines
+$("#cPhone").addEventListener("input", (e) => { e.target.value = fmtPhone(ciDigits(e.target.value)); });
+$("#cabLink").textContent = location.origin + "/cabine";
+$("#cabForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const err = $("#cabErr"); err.hidden = true;
+  try {
+    await call("/api/admin/cabines", { method: "POST", body: {
+      name: $("#cName").value, phone: ciDigits($("#cPhone").value), pin: $("#cPin").value,
+      operators: $$("input[name=cOps]:checked").map((x) => x.value)
+    } });
+    toast("Cabine ajoutée.");
+    $("#cName").value = ""; $("#cPhone").value = ""; $("#cPin").value = "";
+    loadCabines();
+  } catch (x) { err.textContent = x.message; err.hidden = false; }
+});
+
+async function loadCabines() {
+  try {
+    const list = await call("/api/admin/cabines");
+    $("#cabList").innerHTML = list.length ? list.map((c) => {
+      const ops = c.operators.split(",");
+      return `<div class="card" data-cab="${c.id}">
+        <div class="card-head"><b>${esc(c.name)}</b>
+          <span class="status-pill ${c.active ? (c.en_ligne ? "terminee" : "annulee") : "a_verifier"}">${c.active ? (c.en_ligne ? "En ligne" : "Hors ligne") : "Désactivée"}</span></div>
+        <p class="meta">${fmtPhone(c.phone)} · vue à ${c.last_seen_at ? heure(c.last_seen_at) : "jamais"}</p>
+        <div class="checks">${Object.keys(OP_NAMES).map((k) =>
+          `<label><input type="checkbox" data-op="${k}" ${ops.includes(k) ? "checked" : ""}> ${OP_NAMES[k]}</label>`).join("")}</div>
+        <div class="actions">
+          <button class="btn line" data-toggle>${c.active ? "Désactiver" : "Réactiver"}</button>
+          <input type="text" inputmode="numeric" maxlength="6" placeholder="Nouveau code" data-pin style="max-width:9rem;padding:.5rem .8rem">
+          <button class="btn line" data-setpin>Changer le code</button>
+        </div></div>`;
+    }).join("") : `<p class="empty">Aucune cabine. Commencez par créer la vôtre.</p>`;
+    $$("[data-cab]").forEach((card) => {
+      const id = card.dataset.cab, c = list.find((x) => String(x.id) === id);
+      $$("[data-op]", card).forEach((cb) => cb.addEventListener("change", async () => {
+        const ops = $$("[data-op]:checked", card).map((x) => x.dataset.op);
+        try { await call(`/api/admin/cabines/${id}`, { method: "PATCH", body: { operators: ops } }); toast("Opérateurs mis à jour."); }
+        catch (e) { toast(e.message); loadCabines(); }
+      }));
+      $("[data-toggle]", card).addEventListener("click", async () => {
+        try { await call(`/api/admin/cabines/${id}`, { method: "PATCH", body: { active: !c.active } }); loadCabines(); }
+        catch (e) { toast(e.message); }
+      });
+      $("[data-setpin]", card).addEventListener("click", async () => {
+        try { await call(`/api/admin/cabines/${id}`, { method: "PATCH", body: { pin: $("[data-pin]", card).value } }); toast("Code changé."); loadCabines(); }
+        catch (e) { toast(e.message); }
+      });
+    });
+  } catch (e) { toast(e.message); }
+}
+
+// ---------------------------------------------------------------- règlements
+async function loadSettle() {
+  try {
+    const d = await call("/api/admin/settlements");
+    $("#settleNote").textContent = `« Dû » = recharges terminées (confirmées). Frais de transfert estimés à ${Math.round(d.tauxReglement * 1000) / 10} % du montant réglé.`;
+    $("#settleList").innerHTML = d.cabines.length ? d.cabines.map((c) => `
+      <div class="card" data-set="${c.id}">
+        <div class="card-head"><b>${esc(c.name)}</b><span class="meta">${fmtPhone(c.phone)}</span></div>
+        <div class="tiles">
+          <div class="tile"><span>Dû</span><b>${fcfa(c.du)}</b></div>
+          <div class="tile"><span>Réglé</span><b>${fcfa(c.regle)}</b></div>
+          <div class="tile key"><span>Reste à régler</span><b>${fcfa(c.reste)}</b></div>
+          <div class="tile"><span>En attente client</span><b>${fcfa(c.en_attente)}</b></div>
+        </div>
+        <div class="actions">
+          <input type="number" inputmode="numeric" min="1" value="${Math.max(0, c.reste)}" data-amt style="max-width:9rem;padding:.5rem .8rem" aria-label="Montant">
+          <select data-method style="padding:.5rem .8rem;border:2px solid var(--line);border-radius:.75rem;background:var(--field)" aria-label="Moyen">
+            <option>Wave</option><option>Orange Money</option><option>MTN MoMo</option><option>Moov Money</option><option>Espèces</option>
+          </select>
+          <input type="text" maxlength="80" placeholder="Référence" data-ref style="max-width:11rem;padding:.5rem .8rem" aria-label="Référence">
+          <button class="btn" data-pay>Enregistrer le règlement</button>
+        </div>
+        <p class="meta" data-fee></p>
+      </div>`).join("") : `<p class="empty">Aucune cabine.</p>`;
+    $$("[data-set]").forEach((card) => {
+      const amt = $("[data-amt]", card), feeP = $("[data-fee]", card);
+      const upd = () => { const v = parseInt(amt.value, 10) || 0; feeP.textContent = v ? `Frais de transfert estimés : ${fcfa(Math.round(v * d.tauxReglement))}` : ""; };
+      amt.addEventListener("input", upd); upd();
+      $("[data-pay]", card).addEventListener("click", async () => {
+        try {
+          await call("/api/admin/settlements", { method: "POST", body: {
+            cabineId: card.dataset.set, amount: amt.value, method: $("[data-method]", card).value, reference: $("[data-ref]", card).value } });
+          toast("Règlement enregistré."); loadSettle();
+        } catch (e) { toast(e.message); }
+      });
+    });
+    $("#settleHist").innerHTML = d.historique.length ? d.historique.map((r) =>
+      `<div class="row-line"><span>${heure(r.created_at)} · ${esc(r.name)} · ${esc(r.method || "")} ${esc(r.reference || "")}</span><b>${fcfa(r.amount)}</b></div>`).join("")
+      : `<p class="meta">Aucun règlement.</p>`;
+  } catch (e) { toast(e.message); }
+}
+
+// ---------------------------------------------------------------- bilan
+let days = 1;
+$$("#periods button").forEach((b) => b.addEventListener("click", () => {
+  days = +b.dataset.days;
+  $$("#periods button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  loadSummary();
+}));
+async function loadSummary() {
+  try {
+    const s = await call(`/api/admin/summary?days=${days}`);
+    const pct = (x) => Math.round(x * 1000) / 10 + " %";
+    $("#sumTiles").innerHTML = [
+      ["Commandes terminées", String(s.commandes)],
+      ["Encaissé (clients)", fcfa(s.encaisse)],
+      ["Dû aux cabines", fcfa(s.duCabines)],
+      ["Frais de service", fcfa(s.frais_service)],
+      [`Frais Wave (${pct(s.tauxEncaissement)})`, "− " + fcfa(s.fraisEncaissement)],
+      [`Frais de règlement (${pct(s.tauxReglement)})`, "− " + fcfa(s.fraisReglement)],
+      ["Commissions cabines", "− " + fcfa(s.commissions)],
+      ["Marge nette TAPA", fcfa(s.margeNette), true],
+      ["En cours", String(s.en_cours)],
+      ["Incidents", String(s.incidents)],
+      ["Annulées", String(s.annulees)]
+    ].map(([l, v, key]) => `<div class="tile ${key ? "key" : ""}"><span>${l}</span><b>${v}</b></div>`).join("");
+    $("#sumNote").textContent = "Frais Wave et de règlement estimés avec les taux du fichier config.js. À ajuster avec vos contrats.";
+  } catch (e) { toast(e.message); }
+}
+
+// ---------------------------------------------------------------- démarrage
+function start() {
+  showScreen("s-main");
+  firstLoad = true; known = new Set(); lastSig = "";
+  loadOrders();
+  clearInterval(pollTimer);
+  pollTimer = setInterval(() => { if (tab === "t-orders") loadOrders(); }, 5000);
+}
+if (token) start();

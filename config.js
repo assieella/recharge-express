@@ -1,0 +1,47 @@
+// =====================================================================
+//  RÉGLAGES DE RECHARGE EXPRESS — la seule partie à modifier
+// =====================================================================
+export default {
+  nomService: "Recharge Express",
+  proprietaire: "TAPA CONSEIL",
+
+  // Frais de service payés par le client (les 1 % de Wave sont déjà inclus)
+  // jusqu'à "max" FCFA de recharge -> "frais" FCFA
+  grilleFrais: [
+    { max: 499,   frais: 55 },
+    { max: 1000,  frais: 115 },
+    { max: 2000,  frais: 125 },
+    { max: 5000,  frais: 155 },
+    { max: 10000, frais: 205 }
+  ],
+  // Au-delà de la grille : frais calculés pour garder ce gain net après Wave
+  gainNet: 100,
+  tauxWave: 0.01,
+
+  montantMinimum: 100,
+  montantMaximum: 50000,
+  montantsProposes: [200, 500, 1000, 2000, 5000, 10000],
+
+  // Paiement client
+  waveLienMarchand: "https://pay.wave.com/m/M_ci_PdQV2t0G8Dpm/c/ci/",
+  numeroMarchandWave: "0504775774",
+  // Numéro WhatsApp du service client (10 chiffres, sans +225)
+  whatsappEquipe: "0160254102",
+
+  // Temps laissé à une cabine pour faire la recharge après l'avoir acceptée
+  delaiRechargeSecondes: 120,
+
+  // Commission versée à la cabine en plus du montant de la recharge (FCFA par commande)
+  // 0 = la cabine gagne déjà sa marge d'opérateur sur le crédit vendu
+  commissionCabine: 0,
+
+  // Pour le bilan : frais estimés des plateformes de paiement (à vérifier avec vos contrats)
+  tauxEncaissement: 0.01, // ce que Wave retient sur le paiement du client
+  tauxReglement: 0.01,    // ce que coûte le paiement des cabines
+
+  operateurs: {
+    orange: { nom: "Orange", prefixe: "07" },
+    mtn:    { nom: "MTN",    prefixe: "05" },
+    moov:   { nom: "Moov",   prefixe: "01" }
+  }
+};

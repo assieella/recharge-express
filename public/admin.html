@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2B0D12">
+<meta name="robots" content="noindex">
+<title>Administration — Recharge Express</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@300;400;600;700&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body class="pro wide">
+<div class="app">
+
+  <section class="screen active" id="s-login" aria-label="Connexion">
+    <div class="home-head">
+      <p class="brand">Recharge Express</p>
+      <h1>Administration</h1>
+    </div>
+    <form class="body form" id="loginForm" style="max-width:26rem">
+      <div class="field">
+        <label for="lPwd">Mot de passe</label>
+        <input type="password" id="lPwd" autocomplete="current-password">
+      </div>
+      <p class="err" id="loginErr" hidden></p>
+      <button class="cta" type="submit" style="background:var(--ink);color:var(--bg)">Se connecter</button>
+    </form>
+  </section>
+
+  <section class="screen" id="s-main" aria-label="Administration">
+    <header class="topbar">
+      <h2>Administration</h2>
+      <span class="who" id="who"></span>
+    </header>
+    <p class="notice" id="dbWarn" hidden style="margin:1rem 1rem 0;border-color:var(--blaze)">Base de données temporaire : les commandes seront perdues à la prochaine mise à jour. Ajoutez PostgreSQL sur Railway.</p>
+    <nav class="navtabs" aria-label="Sections">
+      <button data-tab="t-orders" aria-pressed="true">Commandes<span class="count" id="todoCount" hidden></span></button>
+      <button data-tab="t-cabines" aria-pressed="false">Cabines</button>
+      <button data-tab="t-settle" aria-pressed="false">Règlements</button>
+      <button data-tab="t-summary" aria-pressed="false">Bilan</button>
+    </nav>
+
+    <div class="body" id="t-orders">
+      <button class="btn line" id="soundBtn" style="align-self:flex-start">Activer les alertes sonores</button>
+      <div class="cols">
+        <div class="list">
+          <h3 class="section-title">Paiements à vérifier</h3>
+          <div class="list" id="gPay"></div>
+          <h3 class="section-title">Incidents</h3>
+          <div class="list" id="gIncident"></div>
+        </div>
+        <div class="list">
+          <h3 class="section-title">En cours</h3>
+          <div class="list" id="gActive"></div>
+          <details class="card">
+            <summary style="cursor:pointer;font-weight:800">Commandes non payées (48 h) <span id="unpaidCount"></span></summary>
+            <div class="list" id="gUnpaid" style="margin-top:.75rem"></div>
+          </details>
+          <h3 class="section-title">Terminées et annulées</h3>
+          <div class="card" id="gRecent"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="body" id="t-cabines" hidden>
+      <div class="cols">
+        <form class="card form" id="cabForm">
+          <h3 class="section-title">Ajouter une cabine</h3>
+          <div class="field"><label for="cName">Nom</label><input type="text" id="cName" maxlength="60" placeholder="Ex. Cabine TAPA Cocody"></div>
+          <div class="field"><label for="cPhone">Numéro (sert d'identifiant)</label>
+            <div class="tel-group"><span class="cc">+225</span><input type="tel" id="cPhone" inputmode="numeric" maxlength="18" placeholder="07 00 00 00 00"></div></div>
+          <div class="field"><label for="cPin">Code secret (4 à 6 chiffres)</label><input type="text" id="cPin" inputmode="numeric" maxlength="6" autocomplete="off"></div>
+          <div class="field"><span class="legend">Opérateurs proposés</span>
+            <div class="checks">
+              <label><input type="checkbox" name="cOps" value="orange" checked> Orange</label>
+              <label><input type="checkbox" name="cOps" value="mtn" checked> MTN</label>
+              <label><input type="checkbox" name="cOps" value="moov" checked> Moov</label>
+            </div></div>
+          <p class="err" id="cabErr" hidden></p>
+          <button class="btn" type="submit" style="justify-self:start">Ajouter la cabine</button>
+          <p class="meta">Donnez au gérant le lien <b id="cabLink"></b>, son numéro et son code.</p>
+        </form>
+        <div class="list" id="cabList"></div>
+      </div>
+    </div>
+
+    <div class="body" id="t-settle" hidden>
+      <p class="meta" id="settleNote"></p>
+      <div class="list" id="settleList"></div>
+      <h3 class="section-title">Derniers règlements</h3>
+      <div class="card" id="settleHist"></div>
+    </div>
+
+    <div class="body" id="t-summary" hidden>
+      <nav class="navtabs" style="padding:0" aria-label="Période" id="periods">
+        <button data-days="1" aria-pressed="true">Aujourd'hui</button>
+        <button data-days="7" aria-pressed="false">7 jours</button>
+        <button data-days="30" aria-pressed="false">30 jours</button>
+        <button data-days="0" aria-pressed="false">Tout</button>
+      </nav>
+      <div class="tiles" id="sumTiles"></div>
+      <p class="meta" id="sumNote"></p>
+    </div>
+  </section>
+
+  <p class="legal page-legal">Cette plateforme est la propriété de TAPA CONSEIL.</p>
+</div>
+<script src="/common.js"></script>
+<script src="/admin.js"></script>
+</body>
+</html>
