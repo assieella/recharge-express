@@ -277,9 +277,16 @@ app.post("/api/orders/:id/confirm", wrap(async (req, res) => {
 }));
 
 // ------------------------------------------------------------------ espace cabine
+// Places partenaires : chiffre réel, calculé à partir des cabines inscrites
+app.get("/api/partenaires/places", wrap(async (req, res) => {
+  const r = await db.q("SELECT COUNT(*)::int AS n FROM cabines");
+  const total = CONFIG.placesPartenaires || 20;
+  res.json({ total, prises: Math.min(r.rows[0].n, total), restantes: Math.max(0, total - r.rows[0].n) });
+}));
+
 // Inscription publique : la cabine reste « en attente » jusqu'à validation par l'administration
 app.post("/api/cabine/inscription", wrap(async (req, res) => {
-  if (limited("inscription:" + req.ip, 5, 3600e3)) return fail(res, 429, "Trop d'inscriptions. Réessayez plus tard.");
+  if (limited("inscription:" + req.ip, 30, 3600e3)) return fail(res, 429, "Trop d'inscriptions. Réessayez plus tard.");
   const b = req.body || {};
   const name = String(b.name || "").trim().slice(0, 60);
   const gerant = String(b.gerant || "").trim().slice(0, 60);
@@ -288,6 +295,7 @@ app.post("/api/cabine/inscription", wrap(async (req, res) => {
   const wave = b.wavePhone ? ciPhone(b.wavePhone) : null;
   const pin = String(b.pin || "");
   const ops = cleanOps(b.operators);
+  const reunion = ["matin", "apres-midi", "soir"].includes(b.reunion) ? b.reunion : null;
   if (!name) return fail(res, 400, "Nom de la cabine requis.");
   if (!gerant) return fail(res, 400, "Nom du gérant requis.");
   if (!commune) return fail(res, 400, "Commune ou quartier requis.");
@@ -298,9 +306,9 @@ app.post("/api/cabine/inscription", wrap(async (req, res) => {
   const salt = crypto.randomBytes(16).toString("hex");
   try {
     await db.q(
-      `INSERT INTO cabines(name, phone, pin_hash, pin_salt, operators, active, pending, gerant, commune, wave_phone)
-       VALUES ($1,$2,$3,$4,$5,FALSE,TRUE,$6,$7,$8)`,
-      [name, phone, hashPin(pin, salt), salt, ops, gerant, commune, wave || phone]);
+      `INSERT INTO cabines(name, phone, pin_hash, pin_salt, operators, active, pending, gerant, commune, wave_phone, reunion)
+       VALUES ($1,$2,$3,$4,$5,FALSE,TRUE,$6,$7,$8,$9)`,
+      [name, phone, hashPin(pin, salt), salt, ops, gerant, commune, wave || phone, reunion]);
     res.json({ ok: true });
   } catch (e) {
     if (String(e.message).includes("unique") || e.code === "23505") return fail(res, 409, "Ce numéro est déjà inscrit.");
@@ -538,7 +546,7 @@ app.post("/api/admin/orders/:id/action", needAdmin(async (req, res) => {
 app.get("/api/admin/cabines", needAdmin(async (req, res) => {
   const r = await db.q(
     `SELECT c.id, c.name, c.phone, c.operators, c.active, c.available, c.last_seen_at, c.created_at,
-       c.pending, c.gerant, c.commune, c.wave_phone,
+       c.pending, c.gerant, c.commune, c.wave_phone, c.reunion,
        (c.available AND c.last_seen_at > now() - interval '30 seconds') AS en_ligne
      FROM cabines c ORDER BY c.pending DESC, c.id`);
   res.json(r.rows);

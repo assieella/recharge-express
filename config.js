@@ -27,6 +27,9 @@ export default {
   // Numéro WhatsApp du service client (10 chiffres, sans +225)
   whatsappEquipe: "0160254102",
 
+  // Nombre de places proposées aux cabines partenaires (affiché sur la page d'inscription)
+  placesPartenaires: 20,
+
   // Une commande non payée est annulée automatiquement après ce nombre d'heures
   expirationHeures: 3,
 

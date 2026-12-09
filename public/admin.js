@@ -173,6 +173,7 @@ async function loadCabines() {
         <p class="meta">Gérant : <b>${esc(c.gerant || "")}</b> · ${esc(c.commune || "")}</p>
         <p class="meta">Téléphone : <b>${fmtPhone(c.phone)}</b> · Wave : <b>${fmtPhone(c.wave_phone || c.phone)}</b></p>
         <p class="meta">Opérateurs : ${c.operators.split(",").map((k) => OP_NAMES[k]).join(", ")} · inscrite le ${heure(c.created_at)}</p>
+        ${c.reunion ? `<p class="meta">Réunion en ligne : de préférence le <b>${{ matin: "matin", "apres-midi": "après-midi", soir: "soir" }[c.reunion]}</b></p>` : ""}
         <div class="actions">
           <a class="btn line" href="tel:+225${c.phone}">Appeler</a>
           <button class="btn go" data-decide="valider">Valider</button>

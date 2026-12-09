@@ -3,65 +3,203 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#FE4E00">
-<title>Devenir cabine partenaire — Allô Cabine</title>
+<meta name="theme-color" content="#2B0D12">
+<title>Devenez cabine partenaire — Allô Cabine</title>
+<meta name="description" content="Recevez sur votre téléphone les commandes de crédit et de forfaits Orange, MTN et Moov des clients en ligne. Places limitées.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@300;400;600;700&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/style.css">
+<style>
+.landing .app{max-width:none}
+.landing .sitebar{padding-left:max(1.25rem,calc((100% - 64rem)/2));padding-right:max(1.25rem,calc((100% - 64rem)/2))}
+.wrap{max-width:64rem;margin:0 auto;padding:0 1.25rem}
+.stripe5{height:.5rem;background:linear-gradient(90deg,var(--bloom) 0 20%,var(--blaze) 20% 40%,var(--flare) 40% 60%,var(--papaya) 60% 80%,var(--nectar) 80%)}
+
+/* Hero */
+.hero{background:#2B0D12;color:#FFF3EA}
+.hero .wrap{display:grid;gap:2rem;padding-top:2.5rem;padding-bottom:3rem}
+@media (min-width:52rem){.hero .wrap{grid-template-columns:1.35fr 1fr;align-items:center;padding-top:4rem;padding-bottom:4.5rem}}
+.kicker{font-weight:800;color:var(--nectar);margin:0 0 .9rem;font-size:.95rem}
+.hero h1{font-family:var(--display);font-weight:700;font-size:clamp(2.3rem,7vw,3.9rem);line-height:1.02;margin:0;letter-spacing:-.015em}
+.hero p.lead{font-size:1.12rem;line-height:1.55;margin:1.1rem 0 1.6rem;max-width:34rem;color:#F1D9CC}
+.hero .cta{display:inline-block;width:auto;padding:1rem 1.6rem;background:var(--flare);color:#fff}
+
+/* Le ticket des places : un vrai chiffre, pas un compte à rebours */
+.places{background:#FFF7F0;color:var(--ink);border-radius:1.25rem;overflow:hidden;box-shadow:0 18px 40px rgba(0,0,0,.35)}
+.places .in{padding:1.4rem 1.5rem 1.5rem}
+.places .big{font-family:var(--display);font-weight:700;font-size:4.5rem;line-height:.9;color:var(--flare)}
+.places .big small{font-size:1.4rem;color:var(--ink-soft);font-weight:600}
+.places p{margin:.5rem 0 1rem;font-weight:800}
+.seats{display:grid;grid-template-columns:repeat(10,1fr);gap:.35rem}
+.seat{aspect-ratio:1;border-radius:.3rem;background:var(--line)}
+.seat.taken{background:var(--ink-soft);opacity:.35}
+.seat.free:nth-child(5n+1){background:var(--bloom)}.seat.free:nth-child(5n+2){background:var(--blaze)}
+.seat.free:nth-child(5n+3){background:var(--flare)}.seat.free:nth-child(5n+4){background:var(--papaya)}.seat.free:nth-child(5n){background:var(--nectar)}
+.places .note{font-size:.85rem;color:var(--ink-soft);margin:.9rem 0 0;font-weight:600}
+
+/* Sections */
+.sec{padding:3rem 0}
+.sec h2{font-family:var(--display);font-weight:700;font-size:clamp(1.7rem,4.5vw,2.3rem);line-height:1.1;margin:0 0 1.5rem}
+.gains{display:grid;gap:1.5rem}
+@media (min-width:52rem){.gains{grid-template-columns:repeat(3,1fr)}}
+.gain{border-top:5px solid var(--flare);padding-top:1rem}
+.gain:nth-child(1){border-color:var(--bloom)}.gain:nth-child(3){border-color:var(--nectar)}
+.gain h3{margin:0 0 .4rem;font-size:1.15rem}
+.gain p{margin:0;color:var(--ink-soft);line-height:1.55}
+.flow{list-style:none;margin:0;padding:0;display:grid;gap:1rem}
+@media (min-width:52rem){.flow{grid-template-columns:repeat(4,1fr)}}
+.flow li{background:var(--surface);border:2px solid var(--line);border-radius:1rem;padding:1.1rem}
+.flow .n{font-family:var(--display);font-weight:700;font-size:2.2rem;line-height:1;color:var(--flare)}
+.flow b{display:block;margin:.5rem 0 .3rem;font-size:1.05rem}
+.flow span{color:var(--ink-soft);font-size:.95rem;line-height:1.5}
+.meet{background:var(--papaya);color:#fff}
+.meet .wrap{display:grid;gap:1.25rem;padding-top:2.5rem;padding-bottom:2.5rem}
+@media (min-width:52rem){.meet .wrap{grid-template-columns:1fr 1.3fr;align-items:center}}
+.meet h2{margin:0;color:#fff}
+.meet p{margin:0;font-size:1.08rem;line-height:1.6}
+.need{list-style:none;margin:0;padding:0;display:grid;gap:.75rem}
+@media (min-width:52rem){.need{grid-template-columns:repeat(3,1fr)}}
+.need li{display:flex;gap:.7rem;align-items:flex-start;font-weight:700;line-height:1.4}
+.need li::before{content:"✓";flex:none;width:1.7rem;height:1.7rem;border-radius:50%;display:grid;place-items:center;background:#1C8C4E;color:#fff;font-size:.9rem}
+
+/* Formulaire */
+.signup{background:var(--surface);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.signup .wrap{display:grid;gap:2rem}
+@media (min-width:52rem){.signup .wrap{grid-template-columns:1fr 1.2fr}}
+.signup .form{max-width:34rem}
+.radios{display:flex;gap:.5rem;flex-wrap:wrap}
+.radios label{display:flex;align-items:center;gap:.4rem;border:2px solid var(--line);border-radius:999px;padding:.45rem .9rem;font-weight:700;cursor:pointer}
+.radios input{accent-color:var(--flare)}
+.done-box{background:var(--bg);border:2px solid #1C8C4E;border-radius:1rem;padding:1.4rem}
+.done-box h3{font-family:var(--display);font-size:1.6rem;margin:0 0 .5rem}
+#inscription{scroll-margin-top:4.5rem}
+.faq details{border-bottom:1px solid var(--line);padding:1rem 0}
+.faq summary{font-weight:800;cursor:pointer;font-size:1.05rem}
+.faq p{margin:.6rem 0 0;color:var(--ink-soft);line-height:1.6;max-width:44rem}
+</style>
 </head>
-<body>
+<body class="landing">
 <div class="app">
 
-  <section class="screen active" id="s-form" aria-label="Inscription cabine">
-    <div class="home-head">
-      <h1>Devenez cabine partenaire</h1>
-      <p class="meta" style="margin-top:.75rem;font-size:1rem">Recevez sur votre téléphone les commandes de crédit et de forfaits des clients en ligne.</p>
+  <header class="hero">
+    <div class="wrap">
+      <div>
+        <p class="kicker">Programme cabines partenaires · Places limitées</p>
+        <h1>Votre cabine, ouverte aux clients en ligne</h1>
+        <p class="lead">Recevez sur votre téléphone des commandes de crédit et de forfaits Orange, MTN et Moov. Vous rechargez depuis votre stock, comme d'habitude.</p>
+        <a class="cta" href="#inscription">Réserver ma place</a>
+      </div>
+      <aside class="places" aria-live="polite">
+        <div class="stripe5"></div>
+        <div class="in">
+          <div class="big"><span id="pLeft">…</span> <small>/ <span id="pTotal">…</span></small></div>
+          <p id="pText">places partenaires disponibles</p>
+          <div class="seats" id="seats" aria-hidden="true"></div>
+          <p class="note">Nous limitons le nombre de cabines pour que chacune reçoive assez de commandes.</p>
+        </div>
+      </aside>
     </div>
-    <div class="how" style="padding-top:.25rem">
-      <h2>Comment ça marche&nbsp;?</h2>
-      <ol>
-        <li><span>1</span>Inscrivez votre cabine</li>
-        <li><span>2</span>Nous vous appelons pour valider</li>
-        <li><span>3</span>Acceptez les commandes et rechargez</li>
-        <li><span>4</span>TAPA vous rembourse chaque recharge confirmée</li>
-      </ol>
-      <p class="hint" style="margin-top:1rem">Vous rechargez depuis votre stock habituel et gardez votre marge d'opérateur.</p>
-    </div>
+    <div class="stripe5"></div>
+  </header>
 
-    <form class="body form" id="form" style="padding-top:0">
-      <div class="field"><label for="fName">Nom de la cabine</label>
-        <input type="text" id="fName" maxlength="60" placeholder="Ex. Cabine Chez Awa" autocomplete="organization"></div>
-      <div class="field"><label for="fGerant">Nom du gérant</label>
-        <input type="text" id="fGerant" maxlength="60" autocomplete="name"></div>
-      <div class="field"><label for="fCommune">Commune ou quartier</label>
-        <input type="text" id="fCommune" maxlength="60" placeholder="Ex. Yopougon Niangon"></div>
-      <div class="field"><label for="fPhone">Numéro de téléphone de la cabine</label>
-        <div class="tel-group"><span class="cc">+225</span><input type="tel" id="fPhone" inputmode="numeric" maxlength="18" placeholder="07 00 00 00 00" autocomplete="tel-national"></div>
-        <p class="hint">Il servira pour vous connecter.</p></div>
-      <div class="field"><label for="fWave">Numéro Wave pour être payé</label>
-        <div class="tel-group"><span class="cc">+225</span><input type="tel" id="fWave" inputmode="numeric" maxlength="18" placeholder="Le même si vide"></div></div>
-      <div class="field"><span class="legend">Opérateurs que vous vendez</span>
-        <div class="checks">
-          <label><input type="checkbox" name="fOps" value="orange" checked> Orange</label>
-          <label><input type="checkbox" name="fOps" value="mtn" checked> MTN</label>
-          <label><input type="checkbox" name="fOps" value="moov" checked> Moov</label>
-        </div></div>
-      <div class="field"><label for="fPin">Choisissez un code secret (4 à 6 chiffres)</label>
-        <input type="password" id="fPin" inputmode="numeric" maxlength="6" autocomplete="new-password" style="font-size:1.4rem;letter-spacing:.3em">
-        <p class="hint">Gardez-le pour vous : il protège votre espace cabine.</p></div>
-      <p class="err" id="err" hidden></p>
-      <button class="cta" type="submit">Inscrire ma cabine</button>
-      <a class="hint" href="/cabine" style="text-align:center">Déjà inscrit&nbsp;? Se connecter</a>
-    </form>
+  <section class="sec">
+    <div class="wrap">
+      <h2>Ce que vous y gagnez</h2>
+      <div class="gains">
+        <div class="gain"><h3>De nouveaux clients</h3><p>Des clients qui commandent depuis chez eux ou leur bureau arrivent directement sur votre téléphone.</p></div>
+        <div class="gain"><h3>Votre marge reste la vôtre</h3><p>Vous vendez votre crédit comme d'habitude et gardez votre marge d'opérateur sur chaque recharge.</p></div>
+        <div class="gain"><h3>Remboursé à chaque recharge</h3><p>TAPA CONSEIL vous rembourse le montant de chaque recharge confirmée par le client. Vos gains sont suivis dans votre espace.</p></div>
+      </div>
+    </div>
   </section>
 
-  <section class="screen" id="s-done" aria-label="Inscription envoyée">
-    <div class="done">
-      <div class="mark" aria-hidden="true">✓</div>
-      <h2>Inscription envoyée</h2>
-      <p>Merci&nbsp;! Notre équipe vous appelle pour valider votre cabine. Ensuite, connectez-vous avec votre numéro et votre code secret.</p>
-      <a class="cta" href="/cabine" style="margin-top:1rem">Aller à l'espace cabine</a>
+  <section class="sec" style="padding-top:0">
+    <div class="wrap">
+      <h2>Comment ça se passe</h2>
+      <ol class="flow">
+        <li><div class="n">1</div><b>Réservez votre place</b><span>Le formulaire prend 2 minutes.</span></li>
+        <li><div class="n">2</div><b>Nous vous appelons</b><span>Pour valider votre cabine et répondre à vos questions.</span></li>
+        <li><div class="n">3</div><b>Réunion en ligne</b><span>Une prise en main pas à pas de la plateforme.</span></li>
+        <li><div class="n">4</div><b>Premières commandes</b><span>Vous acceptez, rechargez, validez. C'est tout.</span></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="meet">
+    <div class="wrap">
+      <h2>Une réunion en ligne pour bien démarrer</h2>
+      <p>Après validation, nous vous invitons à une courte réunion en ligne. Nous vous montrons comment recevoir une commande, recharger, entrer la référence et suivre vos gains. Le lien vous est envoyé sur WhatsApp.</p>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="wrap">
+      <h2>Ce qu'il vous faut</h2>
+      <ul class="need">
+        <li>Un smartphone avec internet</li>
+        <li>Du stock de crédit Orange, MTN ou Moov</li>
+        <li>Un compte Wave pour être payé</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="sec signup" id="inscription">
+    <div class="wrap">
+      <div>
+        <h2>Réservez votre place</h2>
+        <p class="meta" style="font-size:1rem;line-height:1.6">Places restantes : <b id="pLeft2">…</b>. Nous vous appelons après votre inscription.</p>
+      </div>
+      <div>
+        <form class="form" id="form">
+          <div class="field"><label for="fName">Nom de la cabine</label>
+            <input type="text" id="fName" maxlength="60" placeholder="Ex. Cabine Chez Awa" autocomplete="organization"></div>
+          <div class="field"><label for="fGerant">Nom du gérant</label>
+            <input type="text" id="fGerant" maxlength="60" autocomplete="name"></div>
+          <div class="field"><label for="fCommune">Commune ou quartier</label>
+            <input type="text" id="fCommune" maxlength="60" placeholder="Ex. Yopougon Niangon"></div>
+          <div class="field"><label for="fPhone">Téléphone de la cabine (WhatsApp)</label>
+            <div class="tel-group"><span class="cc">+225</span><input type="tel" id="fPhone" inputmode="numeric" maxlength="18" placeholder="07 00 00 00 00" autocomplete="tel-national"></div>
+            <p class="hint">Il servira pour vous connecter et pour recevoir le lien de la réunion.</p></div>
+          <div class="field"><label for="fWave">Numéro Wave pour être payé</label>
+            <div class="tel-group"><span class="cc">+225</span><input type="tel" id="fWave" inputmode="numeric" maxlength="18" placeholder="Le même si vide"></div></div>
+          <div class="field"><span class="legend">Opérateurs que vous vendez</span>
+            <div class="checks">
+              <label><input type="checkbox" name="fOps" value="orange" checked> Orange</label>
+              <label><input type="checkbox" name="fOps" value="mtn" checked> MTN</label>
+              <label><input type="checkbox" name="fOps" value="moov" checked> Moov</label>
+            </div></div>
+          <div class="field"><span class="legend">Quand êtes-vous disponible pour la réunion en ligne&nbsp;?</span>
+            <div class="radios">
+              <label><input type="radio" name="fMeet" value="matin" checked> Matin</label>
+              <label><input type="radio" name="fMeet" value="apres-midi"> Après-midi</label>
+              <label><input type="radio" name="fMeet" value="soir"> Soir</label>
+            </div></div>
+          <div class="field"><label for="fPin">Choisissez un code secret (4 à 6 chiffres)</label>
+            <input type="password" id="fPin" inputmode="numeric" maxlength="6" autocomplete="new-password" style="font-size:1.4rem;letter-spacing:.3em">
+            <p class="hint">Gardez-le pour vous : il protège votre espace cabine.</p></div>
+          <p class="err" id="err" hidden></p>
+          <button class="cta" type="submit" id="submitBtn">Réserver ma place</button>
+        </form>
+        <div class="done-box" id="doneBox" hidden>
+          <h3>Place réservée&nbsp;!</h3>
+          <p class="meta" style="font-size:1rem;line-height:1.6">Nous vous appelons pour valider votre cabine, puis nous vous envoyons le lien de la réunion en ligne sur WhatsApp. Ensuite, connectez-vous à l'espace cabine avec votre numéro et votre code.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec faq">
+    <div class="wrap">
+      <h2>Vos questions</h2>
+      <details><summary>Que dois-je faire quand une commande arrive&nbsp;?</summary>
+        <p>Votre téléphone sonne. Touchez « Accepter », envoyez le crédit ou le forfait au numéro affiché, puis entrez la référence du SMS de l'opérateur. Vous avez 2 minutes.</p></details>
+      <details><summary>Quand suis-je payé&nbsp;?</summary>
+        <p>Dès que le client confirme avoir reçu sa recharge, le montant est ajouté à vos gains. Les règlements sont envoyés sur votre numéro Wave et vous les voyez dans « Mes gains ».</p></details>
+      <details><summary>Et si je suis occupé avec mes clients sur place&nbsp;?</summary>
+        <p>Passez en « non disponible » en un geste. Les commandes iront aux autres cabines partenaires.</p></details>
+      <details><summary>Que se passe-t-il quand toutes les places sont prises&nbsp;?</summary>
+        <p>Vous pouvez quand même vous inscrire : votre demande passe en liste d'attente et nous vous appelons dès qu'une place se libère.</p></details>
     </div>
   </section>
 
@@ -70,22 +208,39 @@
 <script src="/common.js"></script>
 <script>siteMenu("partenaire");</script>
 <script>
+let complet = false;
+async function loadPlaces() {
+  try {
+    const p = await api("/api/partenaires/places");
+    complet = p.restantes === 0;
+    $("#pLeft").textContent = p.restantes;
+    $("#pTotal").textContent = p.total;
+    $("#pLeft2").textContent = complet ? "aucune, inscription en liste d'attente" : `${p.restantes} sur ${p.total}`;
+    $("#pText").textContent = complet ? "Complet : inscription en liste d'attente" : p.restantes === 1 ? "place partenaire disponible" : "places partenaires disponibles";
+    $("#seats").innerHTML = Array.from({ length: p.total }, (_, i) => `<span class="seat ${i < p.prises ? "taken" : "free"}"></span>`).join("");
+    $("#submitBtn").textContent = complet ? "M'inscrire sur la liste d'attente" : "Réserver ma place";
+  } catch (e) {}
+}
 ["#fPhone", "#fWave"].forEach((s) => $(s).addEventListener("input", (e) => { e.target.value = fmtPhone(ciDigits(e.target.value)); }));
 $("#form").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const err = $("#err"), btn = $("#form button[type=submit]");
+  const err = $("#err"), btn = $("#submitBtn");
   err.hidden = true; btn.disabled = true;
   try {
     const wave = ciDigits($("#fWave").value);
     await api("/api/cabine/inscription", { method: "POST", body: {
       name: $("#fName").value, gerant: $("#fGerant").value, commune: $("#fCommune").value,
       phone: ciDigits($("#fPhone").value), wavePhone: wave || null, pin: $("#fPin").value,
-      operators: $$("input[name=fOps]:checked").map((x) => x.value)
+      operators: $$("input[name=fOps]:checked").map((x) => x.value),
+      reunion: ($("input[name=fMeet]:checked") || {}).value
     } });
-    $("#s-form").classList.remove("active"); $("#s-done").classList.add("active"); window.scrollTo(0, 0);
+    $("#form").hidden = true; $("#doneBox").hidden = false;
+    if (complet) $("#doneBox h3").textContent = "Vous êtes sur la liste d'attente";
+    loadPlaces();
   } catch (x) { err.textContent = x.message; err.hidden = false; }
   finally { btn.disabled = false; }
 });
+loadPlaces();
 </script>
 </body>
 </html>
