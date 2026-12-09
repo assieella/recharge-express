@@ -98,3 +98,30 @@ const alerte = {
     }
   }
 };
+
+// Menu du site, le même sur toutes les pages
+function siteMenu(active) {
+  const links = [
+    ["commander", "/", "Commander une recharge"],
+    ["partenaire", "/devenir-cabine", "Devenir cabine partenaire"],
+    ["cabine", "/cabine", "Espace cabine"],
+    ["admin", "/admin", "Administration"]
+  ];
+  const nav = document.createElement("nav");
+  nav.className = "sitebar";
+  nav.setAttribute("aria-label", "Menu du site");
+  nav.innerHTML = `
+    <a class="brand" href="/">Recharge Express</a>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="siteMenu">
+      <span class="burger" aria-hidden="true"></span>Menu</button>
+    <ul class="menu" id="siteMenu" hidden>
+      ${links.map(([k, href, label]) =>
+        `<li><a href="${href}"${k === active ? ' aria-current="page"' : ""}>${label}${k === "admin" ? ' <span aria-hidden="true">🔒</span>' : ""}</a></li>`).join("")}
+    </ul>`;
+  document.querySelector(".app").prepend(nav);
+  const btn = nav.querySelector(".menu-btn"), menu = nav.querySelector(".menu");
+  const set = (open) => { menu.hidden = !open; btn.setAttribute("aria-expanded", String(open)); };
+  btn.addEventListener("click", (e) => { e.stopPropagation(); set(menu.hidden); });
+  document.addEventListener("click", (e) => { if (!nav.contains(e.target)) set(false); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { set(false); btn.focus(); } });
+}

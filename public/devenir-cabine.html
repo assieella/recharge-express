@@ -15,7 +15,6 @@
 
   <section class="screen active" id="s-form" aria-label="Inscription cabine">
     <div class="home-head">
-      <p class="brand">Recharge Express</p>
       <h1>Devenez cabine partenaire</h1>
       <p class="meta" style="margin-top:.75rem;font-size:1rem">Recevez sur votre téléphone les commandes de crédit et de forfaits des clients en ligne.</p>
     </div>
@@ -69,6 +68,7 @@
   <p class="legal page-legal">Cette plateforme est la propriété de TAPA CONSEIL.</p>
 </div>
 <script src="/common.js"></script>
+<script>siteMenu("partenaire");</script>
 <script>
 ["#fPhone", "#fWave"].forEach((s) => $(s).addEventListener("input", (e) => { e.target.value = fmtPhone(ciDigits(e.target.value)); }));
 $("#form").addEventListener("submit", async (e) => {

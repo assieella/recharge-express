@@ -289,4 +289,24 @@ textarea{min-height:5rem;resize:vertical}
 .status-pill.annulee{background:var(--line);color:var(--ink-soft)}
 .status-pill.paiement_a_verifier,.status-pill.attente_paiement{background:#E8E0FF;color:#3B1E8C}
 
+/* ============ MENU DU SITE ============ */
+.sitebar{position:sticky;top:0;z-index:40;display:flex;align-items:center;justify-content:space-between;gap:.75rem;
+  padding:.7rem 1.25rem;background:var(--bg);border-bottom:1px solid var(--line)}
+.sitebar .brand{margin:0;font-size:1.05rem;padding:.45rem .95rem .32rem;text-decoration:none;box-shadow:none}
+.menu-btn{display:flex;align-items:center;gap:.5rem;border:2px solid var(--line);background:var(--surface);color:var(--ink);
+  border-radius:999px;padding:.45rem .9rem;font-weight:800;cursor:pointer}
+.menu-btn:focus-visible,.sitebar .brand:focus-visible{outline:3px solid var(--flare);outline-offset:2px}
+.burger,.burger::before,.burger::after{display:block;width:1rem;height:2px;background:currentColor;border-radius:2px;position:relative}
+.burger::before,.burger::after{content:"";position:absolute;left:0}
+.burger::before{top:-5px}.burger::after{top:5px}
+.menu-btn[aria-expanded="true"] .burger{background:transparent}
+.menu-btn[aria-expanded="true"] .burger::before{top:0;transform:rotate(45deg)}
+.menu-btn[aria-expanded="true"] .burger::after{top:0;transform:rotate(-45deg)}
+.menu{position:absolute;right:1rem;top:calc(100% + .4rem);list-style:none;margin:0;padding:.4rem;min-width:16rem;
+  background:var(--surface);border:2px solid var(--line);border-radius:1rem;box-shadow:0 12px 32px rgba(43,13,18,.18)}
+.menu a{display:block;padding:.8rem 1rem;border-radius:.7rem;color:var(--ink);text-decoration:none;font-weight:800}
+.menu a:hover,.menu a:focus-visible{background:var(--bg);outline:none}
+.menu a[aria-current="page"]{color:var(--flare)}
+.menu li:last-child{border-top:1px solid var(--line);margin-top:.3rem;padding-top:.3rem}
+.home-head{padding-top:1.25rem}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
