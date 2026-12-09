@@ -11,7 +11,7 @@ let pollTimer = null;
 function frais(m) {
   const palier = CFG.grilleFrais.find((p) => m <= p.max);
   if (palier) return palier.frais;
-  const brut = (CFG.gainNet + CFG.tauxWave * m) / (1 - CFG.tauxWave);
+  const brut = (CFG.gainNet + (CFG.tauxWave + (CFG.tauxReglement || 0)) * m) / (1 - CFG.tauxWave);
   return Math.ceil(brut / 5) * 5;
 }
 

@@ -8,13 +8,12 @@ export default {
   // Frais de service payés par le client (les 1 % de Wave sont déjà inclus)
   // jusqu'à "max" FCFA de recharge -> "frais" FCFA
   grilleFrais: [
-    { max: 499,   frais: 55 },
-    { max: 1000,  frais: 115 },
-    { max: 2000,  frais: 125 },
-    { max: 5000,  frais: 155 },
-    { max: 10000, frais: 205 }
+    { max: 499,  frais: 55 },
+    { max: 999,  frais: 115 },
+    { max: 4999, frais: 200 },
+    { max: 9999, frais: 300 }
   ],
-  // Au-delà de la grille : frais calculés pour garder ce gain net après Wave
+  // Au-delà de la grille : frais calculés pour garder ce gain net après Wave et le paiement de la cabine
   gainNet: 100,
   tauxWave: 0.01,
 

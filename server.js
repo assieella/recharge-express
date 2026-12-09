@@ -42,7 +42,7 @@ const STATUTS = {
 function frais(m) {
   const palier = CONFIG.grilleFrais.find((p) => m <= p.max);
   if (palier) return palier.frais;
-  const brut = (CONFIG.gainNet + CONFIG.tauxWave * m) / (1 - CONFIG.tauxWave);
+  const brut = (CONFIG.gainNet + (CONFIG.tauxWave + CONFIG.tauxReglement) * m) / (1 - CONFIG.tauxWave);
   return Math.ceil(brut / 5) * 5;
 }
 const digits = (s) => String(s || "").replace(/\D/g, "");
@@ -146,6 +146,7 @@ app.get("/api/config", (req, res) => {
     grilleFrais: CONFIG.grilleFrais,
     gainNet: CONFIG.gainNet,
     tauxWave: CONFIG.tauxWave,
+    tauxReglement: CONFIG.tauxReglement,
     montantMinimum: CONFIG.montantMinimum,
     montantMaximum: CONFIG.montantMaximum,
     montantsProposes: CONFIG.montantsProposes,
