@@ -2,7 +2,7 @@
 //  RÉGLAGES DE RECHARGE EXPRESS — la seule partie à modifier
 // =====================================================================
 export default {
-  nomService: "Recharge Express",
+  nomService: "Allô Cabine",
   proprietaire: "TAPA CONSEIL",
 
   // Frais de service payés par le client (les 1 % de Wave sont déjà inclus)

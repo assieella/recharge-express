@@ -113,7 +113,7 @@ function renderOrders(data) {
   $("#todoCount").textContent = todo; $("#todoCount").hidden = !todo;
   const fresh = [...pay, ...inc].filter((o) => !known.has(o.id + o.status));
   [...pay, ...inc].forEach((o) => known.add(o.id + o.status));
-  if (fresh.length && !firstLoad) alerte.ring("Recharge Express", fresh[0].status === "a_verifier" ? "Incident à vérifier" : "Paiement à vérifier");
+  if (fresh.length && !firstLoad) alerte.ring("Allô Cabine", fresh[0].status === "a_verifier" ? "Incident à vérifier" : "Paiement à vérifier");
   firstLoad = false;
 }
 
@@ -132,7 +132,7 @@ async function loadOrders() {
     $("#who").textContent = `${st.cabinesEnLigne} cabine(s) en ligne`;
     $("#dbWarn").hidden = st.persistent;
     $("#pendCount").textContent = st.cabinesEnAttente; $("#pendCount").hidden = !st.cabinesEnAttente;
-    if (st.cabinesEnAttente > lastPending && !firstLoad) alerte.ring("Recharge Express", "Nouvelle cabine à valider");
+    if (st.cabinesEnAttente > lastPending && !firstLoad) alerte.ring("Allô Cabine", "Nouvelle cabine à valider");
     lastPending = st.cabinesEnAttente;
     // On ne redessine pas pendant qu'un bouton attend sa confirmation
     if ($(".btn.armed")) return;

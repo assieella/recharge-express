@@ -111,7 +111,7 @@ function siteMenu(active) {
   nav.className = "sitebar";
   nav.setAttribute("aria-label", "Menu du site");
   nav.innerHTML = `
-    <a class="brand" href="/">Recharge Express</a>
+    <a class="brand" href="/">Allô Cabine</a>
     <button class="menu-btn" type="button" aria-expanded="false" aria-controls="siteMenu">
       <span class="burger" aria-hidden="true"></span>Menu</button>
     <ul class="menu" id="siteMenu" hidden>
