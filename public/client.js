@@ -221,6 +221,17 @@ $("#copyNum").addEventListener("click", async () => {
   catch (e) { b.textContent = "Sélectionnez le numéro"; }
   setTimeout(() => (b.textContent = "Copier"), 2000);
 });
+twoStep($("#cancelBtn"), "Confirmer l'annulation", async () => {
+  const o = state.order;
+  try {
+    await api(`/api/orders/${o.id}/cancel`, { method: "POST", body: { t: o.token } });
+    store.del("commandeEnCours");
+    state.order = null; state.amount = 0; state.op = null; state.kind = "credit";
+    setAccent(null);
+    show("s-home");
+    toast("Commande annulée.");
+  } catch (e) { toast(e.message); }
+});
 $("#paidBtn").addEventListener("click", async () => {
   const o = state.order, btn = $("#paidBtn");
   btn.disabled = true;
@@ -256,7 +267,7 @@ function renderTrack(o) {
   n.hidden = true;
   if (o.status === "terminee") { n.textContent = "Merci ! Ta recharge est terminée."; n.hidden = false; }
   if (o.status === "a_verifier") { n.textContent = "Nous vérifions ta recharge. Notre équipe te contacte sur WhatsApp si besoin."; n.hidden = false; }
-  if (o.status === "annulee") { n.textContent = "Commande annulée. Si tu as déjà payé, écris-nous sur WhatsApp."; n.hidden = false; }
+  if (o.status === "annulee") { n.textContent = "Commande annulée. Si tu as déjà payé, écris-nous sur WhatsApp avec ton numéro de commande."; n.hidden = false; }
   $("#againBtn").hidden = !(o.status === "terminee" || o.status === "annulee");
   if (o.status === "terminee" || o.status === "annulee") { store.del("commandeEnCours"); stopPoll(); }
 }

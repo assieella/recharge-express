@@ -104,6 +104,14 @@ async function sweepTimeouts() {
     [DELAI]
   );
   for (const row of r.rows) await logEvent(db.q, row.id, "systeme", "delai_depasse");
+  // Commandes jamais payées : annulées automatiquement
+  const x = await db.q(
+    `UPDATE orders SET status='annulee', incident='expiree', cancelled_at=now(), updated_at=now()
+     WHERE status='attente_paiement' AND created_at < now() - ($1 * interval '1 hour')
+     RETURNING id`,
+    [CONFIG.expirationHeures ?? 3]
+  );
+  for (const row of x.rows) await logEvent(db.q, row.id, "systeme", "expiree");
 }
 setInterval(() => sweepTimeouts().catch(console.error), 10000).unref();
 
@@ -226,6 +234,18 @@ app.get("/api/orders/:id", wrap(async (req, res) => {
   const o = await clientOrder(req);
   if (!o) return fail(res, 404, "Commande introuvable.");
   res.json(clientView(o));
+}));
+
+// Le client annule lui-même, seulement tant qu'il n'a pas dit avoir payé
+app.post("/api/orders/:id/cancel", wrap(async (req, res) => {
+  const o = await clientOrder(req);
+  if (!o) return fail(res, 404, "Commande introuvable.");
+  const r = await db.q(
+    `UPDATE orders SET status='annulee', incident='client', cancelled_at=now(), updated_at=now()
+     WHERE id=$1 AND status='attente_paiement' RETURNING *`, [o.id]);
+  if (!r.rows[0]) return fail(res, 409, "Cette commande ne peut plus être annulée. Écrivez-nous sur WhatsApp.");
+  await logEvent(db.q, o.id, "client", "annulee_par_client");
+  res.json(clientView(r.rows[0]));
 }));
 
 app.post("/api/orders/:id/paid", wrap(async (req, res) => {
@@ -475,11 +495,11 @@ app.post("/api/admin/orders/:id/action", needAdmin(async (req, res) => {
   const action = String((req.body && req.body.action) || "");
   const rules = {
     // Paiement vérifié dans Wave : la commande est envoyée aux cabines
-    paiement_recu: { from: ["attente_paiement", "paiement_a_verifier"],
-      set: "status='disponible', paid_at=now()" },
+    paiement_recu: { from: ["attente_paiement", "paiement_a_verifier", "annulee"],
+      set: "status='disponible', paid_at=now(), incident=NULL, cancelled_at=NULL" },
     // Commande refusée ou remboursée
     annuler: { from: ["attente_paiement", "paiement_a_verifier", "disponible", "a_verifier"],
-      set: "status='annulee', cancelled_at=now()" },
+      set: "status='annulee', incident='admin', cancelled_at=now()" },
     // Vérifié que la recharge n'a PAS été faite : on la redonne aux cabines
     remettre_disponible: { from: ["a_verifier"],
       set: "status='disponible', cabine_id=NULL, accepted_at=NULL, reference=NULL, incident=NULL, done_at=NULL" },
@@ -492,6 +512,13 @@ app.post("/api/admin/orders/:id/action", needAdmin(async (req, res) => {
   };
   const rule = rules[action];
   if (!rule) return fail(res, 400, "Action inconnue.");
+  if (action === "paiement_recu") {
+    const chk = await db.q("SELECT status, incident FROM orders WHERE id=$1", [id]);
+    const o = chk.rows[0];
+    if (o && o.status === "annulee" && !["expiree", "client"].includes(o.incident)) {
+      return fail(res, 409, "Cette commande a été annulée par l'administration.");
+    }
+  }
   if (action === "terminer") {
     const chk = await db.q("SELECT status, incident, cabine_id FROM orders WHERE id=$1", [id]);
     const o = chk.rows[0];

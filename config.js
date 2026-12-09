@@ -27,6 +27,9 @@ export default {
   // Numéro WhatsApp du service client (10 chiffres, sans +225)
   whatsappEquipe: "0160254102",
 
+  // Une commande non payée est annulée automatiquement après ce nombre d'heures
+  expirationHeures: 3,
+
   // Temps laissé à une cabine pour faire la recharge après l'avoir acceptée
   delaiRechargeSecondes: 120,
 

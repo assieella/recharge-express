@@ -99,7 +99,8 @@ function renderOrders(data) {
     : `<p class="meta">Aucune.</p>`;
 
   $("#gRecent").innerHTML = data.recent.length ? data.recent.map((o) => `
-    <div class="row-line"><span>n° ${o.numero} · ${OP_NAMES[o.operator]} · ${o.kind === "credit" ? "Crédit" : esc(o.label)} · ${fmtPhone(o.phone)} · <span class="status-pill ${o.status}">${esc(o.statusLabel)}</span>${o.cabineName ? " · " + esc(o.cabineName) : ""}</span><b>${fcfa(o.total)}</b></div>`).join("")
+    <div class="row-line"><span>n° ${o.numero} · ${OP_NAMES[o.operator]} · ${o.kind === "credit" ? "Crédit" : esc(o.label)} · ${fmtPhone(o.phone)} · <span class="status-pill ${o.status}">${esc(o.statusLabel)}${o.status === "annulee" && o.incident === "expiree" ? " (non payée)" : o.status === "annulee" && o.incident === "client" ? " (par le client)" : ""}</span>${o.cabineName ? " · " + esc(o.cabineName) : ""}
+      ${o.status === "annulee" && ["expiree", "client"].includes(o.incident) ? btn(o.id, "paiement_recu", "Paiement reçu quand même", "line", "Confirmer : paiement vérifié dans Wave") : ""}</span><b>${fcfa(o.total)}</b></div>`).join("")
     : `<p class="meta">Aucune pour le moment.</p>`;
 
   $$("[data-action]").forEach((b) => {
