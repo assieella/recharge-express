@@ -159,6 +159,7 @@ app.get("/api/config", (req, res) => {
     montantMaximum: CONFIG.montantMaximum,
     montantsProposes: CONFIG.montantsProposes,
     numeroMarchandWave: CONFIG.numeroMarchandWave,
+    orangeMoneyLien: CONFIG.orangeMoneyLien || null,
     waveLien: !!CONFIG.waveLienMarchand,
     whatsappEquipe: CONFIG.whatsappEquipe,
     operateurs: OPS,
@@ -251,10 +252,11 @@ app.post("/api/orders/:id/cancel", wrap(async (req, res) => {
 app.post("/api/orders/:id/paid", wrap(async (req, res) => {
   const o = await clientOrder(req);
   if (!o) return fail(res, 404, "Commande introuvable.");
+  const method = req.body && req.body.method === "orange" && CONFIG.orangeMoneyLien ? "orange" : "wave";
   const r = await db.q(
-    `UPDATE orders SET status='paiement_a_verifier', paid_claimed_at=now(), updated_at=now()
+    `UPDATE orders SET status='paiement_a_verifier', paid_claimed_at=now(), payment_method=$2, updated_at=now()
      WHERE id=$1 AND status='attente_paiement' RETURNING *`,
-    [o.id]
+    [o.id, method]
   );
   if (r.rows[0]) await logEvent(db.q, o.id, "client", "dit_avoir_paye");
   res.json(clientView(r.rows[0] || o));
@@ -489,6 +491,7 @@ function adminOrderView(o) {
     ...cabineOrderView(o, true),
     fee: o.fee, total: o.total, commission: o.commission,
     wavePhone: o.wave_phone,
+    paymentMethod: o.payment_method,
     cabineId: o.cabine_id, cabineName: o.cabine_name || null, cabinePhone: o.cabine_phone || null,
     statusLabel: STATUTS[o.status],
     paidClaimedAt: o.paid_claimed_at, paidAt: o.paid_at, cancelledAt: o.cancelled_at, confirmedBy: o.confirmed_by,

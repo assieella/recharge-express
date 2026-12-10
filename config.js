@@ -24,6 +24,8 @@ export default {
   // Paiement client
   waveLienMarchand: "https://pay.wave.com/m/M_ci_PdQV2t0G8Dpm/c/ci/",
   numeroMarchandWave: "0504775774",
+  // Deuxième moyen de paiement : lien marchand Orange Money (ouvre Max it au nom de TAPA CONSEIL)
+  orangeMoneyLien: "https://multi.app.orange-money.com/app/v1/kapptivate/qrcode/odyssee/?id=codgen1-b747b27d68584fabaca3f179f7621725&v=1",
   // Numéro WhatsApp du service client (10 chiffres, sans +225)
   whatsappEquipe: "0160254102",
 

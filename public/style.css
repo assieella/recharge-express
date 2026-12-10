@@ -160,6 +160,12 @@ textarea{min-height:5rem;resize:vertical}
 .cta.ghost{background:transparent;color:var(--ink);border:2px solid var(--line);margin-top:.75rem}
 .cta.wave{background:#1DC8FF;color:#03263A}
 .cta.wa{background:#1FA855;color:#fff}
+.cta.om{background:#FF7900;color:#fff}
+.paytabs{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-top:.6rem}
+.paytabs button{border:2px solid var(--line);background:var(--surface);border-radius:.75rem;padding:.75rem .4rem;font-weight:800;cursor:pointer}
+.paytabs button[data-pay="wave"][aria-pressed="true"]{border-color:#1DC8FF;background:#1DC8FF;color:#03263A}
+.paytabs button[data-pay="orange"][aria-pressed="true"]{border-color:#FF7900;background:#FF7900;color:#fff}
+.paytabs button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .spacer{flex:1}
 
 /* ============ TICKET RÉCAP ============ */

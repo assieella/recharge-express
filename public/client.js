@@ -206,6 +206,10 @@ function openOrder(o, token) {
   helpLinks(`Bonjour, j'ai une question sur ma commande n° ${o.numero} (${fcfa(o.total)}).`);
   if (o.status === "attente_paiement") {
     $("#payAmount").textContent = fcfa(o.total);
+    $("#omAmount").textContent = fcfa(o.total);
+    $("#omTab").hidden = !CFG.orangeMoneyLien;
+    if (CFG.orangeMoneyLien) $("#omLink").href = CFG.orangeMoneyLien;
+    setPay(store.get("moyenPaiement") === "orange" && CFG.orangeMoneyLien ? "orange" : "wave");
     if (o.waveUrl) { $("#waveLink").href = o.waveUrl; $("#waveLink").hidden = false; $("#merchantBox").hidden = true; }
     else { $("#waveLink").hidden = true; $("#merchantBox").hidden = false; $("#merchantNum").textContent = intl(CFG.numeroMarchandWave); }
     show("s-pay");
@@ -215,6 +219,21 @@ function openOrder(o, token) {
     startPoll();
   }
 }
+// Choix du moyen de paiement
+function setPay(m) {
+  state.pay = m;
+  $$(".paytabs button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.pay === m)));
+  $("#payWave").hidden = m !== "wave";
+  $("#payOrange").hidden = m !== "orange";
+  store.set("moyenPaiement", m);
+}
+$$(".paytabs button").forEach((b) => b.addEventListener("click", () => setPay(b.dataset.pay)));
+$("#copyAmt").addEventListener("click", async () => {
+  const b = $("#copyAmt");
+  try { await navigator.clipboard.writeText(String(state.order.total)); b.textContent = "Montant copié ✓"; }
+  catch (e) { b.textContent = String(state.order.total); }
+  setTimeout(() => (b.textContent = "Copier le montant"), 2000);
+});
 $("#copyNum").addEventListener("click", async () => {
   const b = $("#copyNum");
   try { await navigator.clipboard.writeText("+225" + CFG.numeroMarchandWave); b.textContent = "Copié ✓"; }
@@ -236,7 +255,7 @@ $("#paidBtn").addEventListener("click", async () => {
   const o = state.order, btn = $("#paidBtn");
   btn.disabled = true;
   try {
-    const r = await api(`/api/orders/${o.id}/paid`, { method: "POST", body: { t: o.token } });
+    const r = await api(`/api/orders/${o.id}/paid`, { method: "POST", body: { t: o.token, method: state.pay || "wave" } });
     openOrder(r, o.token);
   } catch (e) { toast(e.message); }
   finally { btn.disabled = false; }
@@ -251,7 +270,7 @@ function renderTrack(o) {
   const lvl = ORDRE[o.status] ?? -1;
   const steps = [
     ["Commande reçue", ""],
-    ["Vérification du paiement", lvl === 1 ? "Nous vérifions ton paiement Wave." : ""],
+    ["Vérification du paiement", lvl === 1 ? "Nous vérifions ton paiement." : ""],
     ["Recharge en cours", lvl === 2 ? "Une cabine partenaire s'occupe de ta recharge." : ""],
     ["Recharge reçue", ""]
   ];
@@ -302,7 +321,7 @@ $("#againBtn").addEventListener("click", () => {
   try {
     CFG = await api("/api/config");
     const min = CFG.grilleFrais[0].frais;
-    $("#homeFoot").innerHTML = `Crédit et forfaits Orange, MTN et Moov en Côte d'Ivoire. <strong>Frais de service dès ${fcfa(min)}</strong>. Paiement par Wave.`;
+    $("#homeFoot").innerHTML = `Crédit et forfaits Orange, MTN et Moov en Côte d'Ivoire. <strong>Frais de service dès ${fcfa(min)}</strong>. Paiement par Wave ou Orange Money.`;
     refreshResume();
   } catch (e) {
     toast("Connexion impossible. Rechargez la page.");

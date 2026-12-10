@@ -57,7 +57,7 @@ function renderOrders(data) {
   $("#gPay").innerHTML = pay.length ? pay.map((o) => `
     <div class="card hot">${head(o)}
       <div class="card-head"><span class="big-amount">${fcfa(o.total)}</span><span class="meta">il y a ${depuis(o.paidClaimedAt, now)}</span></div>
-      <p class="meta">Payé depuis le Wave <b>${o.wavePhone ? fmtPhone(o.wavePhone) : "non précisé"}</b></p>
+      <p class="meta">Payé par <b style="color:${o.paymentMethod === "orange" ? "#FF7900" : "#0A8FBF"}">${o.paymentMethod === "orange" ? "Orange Money" : "Wave"}</b> depuis le <b>${o.wavePhone ? fmtPhone(o.wavePhone) : "non précisé"}</b></p>
       ${lineOrder(o)}
       <div class="actions">${btn(o.id, "paiement_recu", "Paiement reçu", "go")}${btn(o.id, "annuler", "Annuler", "stop", "Confirmer l'annulation")}</div>
     </div>`).join("") : `<p class="empty">Aucun paiement à vérifier.</p>`;
@@ -73,7 +73,7 @@ function renderOrders(data) {
       : btn(o.id, "terminer", "Recharge bien reçue", "go", "Confirmer : recharge vérifiée") +
         btn(o.id, "remettre_disponible", "Pas reçue : redonner aux cabines", "line", "Confirmer : la recharge n'a pas été faite");
     return `<div class="card alert">${head(o)}<p class="err">${msg}</p>${lineOrder(o)}${cabineLine(o)}
-      <p class="meta">Client : Wave ${o.wavePhone ? fmtPhone(o.wavePhone) : "non précisé"}</p>
+      <p class="meta">Client : ${o.paymentMethod === "orange" ? "Orange Money" : "Wave"} ${o.wavePhone ? fmtPhone(o.wavePhone) : "non précisé"}</p>
       <div class="actions">${acts}${btn(o.id, "annuler", "Annuler et rembourser", "stop", "Confirmer l'annulation")}</div></div>`;
   }).join("") : `<p class="empty">Aucun incident.</p>`;
 
@@ -94,7 +94,7 @@ function renderOrders(data) {
 
   $("#unpaidCount").textContent = unpaid.length ? `(${unpaid.length})` : "";
   $("#gUnpaid").innerHTML = unpaid.length ? unpaid.map((o) => `
-    <div class="card">${head(o)}${lineOrder(o)}<p class="meta">Créée à ${heure(o.createdAt)} · Wave ${o.wavePhone ? fmtPhone(o.wavePhone) : "non précisé"}</p>
+    <div class="card">${head(o)}${lineOrder(o)}<p class="meta">Créée à ${heure(o.createdAt)} · paiement depuis ${o.wavePhone ? fmtPhone(o.wavePhone) : "non précisé"}</p>
       <div class="actions">${btn(o.id, "paiement_recu", "Paiement reçu", "go")}${btn(o.id, "annuler", "Annuler", "stop", "Confirmer l'annulation")}</div></div>`).join("")
     : `<p class="meta">Aucune.</p>`;
 
@@ -283,7 +283,7 @@ async function loadSummary() {
       ["Encaissé (clients)", fcfa(s.encaisse)],
       ["Dû aux cabines", fcfa(s.duCabines)],
       ["Frais de service", fcfa(s.frais_service)],
-      [`Frais Wave (${pct(s.tauxEncaissement)})`, "− " + fcfa(s.fraisEncaissement)],
+      [`Frais de paiement (${pct(s.tauxEncaissement)})`, "− " + fcfa(s.fraisEncaissement)],
       [`Frais de règlement (${pct(s.tauxReglement)})`, "− " + fcfa(s.fraisReglement)],
       ["Commissions cabines", "− " + fcfa(s.commissions)],
       ["Marge nette TAPA", fcfa(s.margeNette), true],
@@ -291,7 +291,7 @@ async function loadSummary() {
       ["Incidents", String(s.incidents)],
       ["Annulées", String(s.annulees)]
     ].map(([l, v, key]) => `<div class="tile ${key ? "key" : ""}"><span>${l}</span><b>${v}</b></div>`).join("");
-    $("#sumNote").textContent = "Frais Wave et de règlement estimés avec les taux du fichier config.js. À ajuster avec vos contrats.";
+    $("#sumNote").textContent = "Frais de paiement (Wave, Orange Money) et de règlement estimés avec les taux du fichier config.js. À ajuster avec vos contrats.";
   } catch (e) { toast(e.message); }
 }
 

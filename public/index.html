@@ -25,7 +25,7 @@
       <ol>
         <li><span>1</span>Clique sur ton opérateur</li>
         <li><span>2</span>Choisis crédit ou forfait</li>
-        <li><span>3</span>Valide et paie avec Wave</li>
+        <li><span>3</span>Valide et paie par Wave ou Orange Money</li>
         <li><span>4</span>Reçois ta recharge et confirme</li>
       </ol>
     </div>
@@ -34,7 +34,7 @@
       <button class="band mtn" data-op="mtn">MTN <small>05</small></button>
       <button class="band moov" data-op="moov">Moov <small>01</small></button>
     </div>
-    <p class="home-foot" id="homeFoot">Crédit et forfaits Orange, MTN et Moov en Côte d'Ivoire. Paiement par Wave.</p>
+    <p class="home-foot" id="homeFoot">Crédit et forfaits Orange, MTN et Moov en Côte d'Ivoire. Paiement par Wave ou Orange Money.</p>
   </section>
 
   <!-- Commande -->
@@ -102,7 +102,7 @@
         <div class="total"><span>Total à payer</span><strong id="recapTotal"></strong></div>
       </div>
       <div class="field">
-        <label for="wavePhone">Numéro Wave qui va payer</label>
+        <label for="wavePhone">Numéro qui va payer (Wave ou Orange Money)</label>
         <div class="tel-group"><span class="cc">+225</span><input type="tel" id="wavePhone" inputmode="numeric" placeholder="07 00 00 00 00" maxlength="18"></div>
         <p class="hint">Pour retrouver ton paiement.</p>
       </div>
@@ -124,12 +124,23 @@
         <li>
           <span class="num">1</span>
           <div>
-            <h3>Paie <span id="payAmount"></span> avec Wave</h3>
-            <p class="hint" style="margin:0">Au nom de TAPA CONSEIL. Vérifie le montant avant de valider.</p>
-            <a class="cta wave" id="waveLink" href="#" target="_blank" rel="noopener" hidden>Payer avec Wave</a>
-            <div class="merchant" id="merchantBox" hidden>
-              <div><span class="hint" style="margin:0;display:block">Numéro Wave TAPA CONSEIL</span><b id="merchantNum"></b></div>
-              <button class="copy" id="copyNum">Copier</button>
+            <h3>Paie <span id="payAmount"></span></h3>
+            <div class="paytabs" role="group" aria-label="Moyen de paiement">
+              <button data-pay="wave" aria-pressed="true">Wave</button>
+              <button data-pay="orange" aria-pressed="false" id="omTab">Orange Money</button>
+            </div>
+            <div id="payWave">
+              <p class="hint" style="margin:.6rem 0 0">Wave s'ouvre au nom de TAPA CONSEIL. Vérifie le montant avant de valider.</p>
+              <a class="cta wave" id="waveLink" href="#" target="_blank" rel="noopener" hidden>Payer avec Wave</a>
+              <div class="merchant" id="merchantBox" hidden>
+                <div><span class="hint" style="margin:0;display:block">Numéro Wave TAPA CONSEIL</span><b id="merchantNum"></b></div>
+                <button class="copy" id="copyNum">Copier</button>
+              </div>
+            </div>
+            <div id="payOrange" hidden>
+              <p class="hint" style="margin:.6rem 0 0">Max it s'ouvre au nom de TAPA CONSEIL. Entre exactement <b id="omAmount"></b>.</p>
+              <a class="cta om" id="omLink" href="#" target="_blank" rel="noopener">Payer avec Orange Money</a>
+              <button class="copy" id="copyAmt" style="margin-top:.6rem">Copier le montant</button>
             </div>
           </div>
         </li>
