@@ -42,6 +42,15 @@
     </nav>
 
     <div class="body" id="t-orders">
+      <div class="card" id="serviceCard">
+        <div class="card-head"><b>Commandes clients</b><span class="status-pill" id="serviceState"></span></div>
+        <p class="meta" id="serviceNote"></p>
+        <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+          <button class="btn" id="serviceBtn"></button>
+          <button class="btn line" id="waTestBtn">Tester la notification WhatsApp</button>
+        </div>
+        <p class="meta" id="waNote"></p>
+      </div>
       <button class="btn line" id="soundBtn" style="align-self:flex-start">Activer les alertes sonores</button>
       <div class="cols">
         <div class="list">

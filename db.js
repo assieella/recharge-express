@@ -68,6 +68,10 @@ CREATE TABLE IF NOT EXISTS order_events (
   action TEXT NOT NULL,
   note TEXT
 );
+CREATE TABLE IF NOT EXISTS settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS settlements (
   id SERIAL PRIMARY KEY,
   cabine_id INTEGER NOT NULL,

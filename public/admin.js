@@ -123,6 +123,35 @@ async function act(id, action) {
   loadOrders();
 }
 
+let serviceOuvert = null;
+function renderService(st) {
+  serviceOuvert = st.commandesOuvertes;
+  $("#serviceState").textContent = st.commandesOuvertes ? "Ouvertes" : "Fermées";
+  $("#serviceState").className = "status-pill " + (st.commandesOuvertes ? "terminee" : "annulee");
+  $("#serviceNote").textContent = st.commandesOuvertes
+    ? "Les clients peuvent passer commande."
+    : "Les clients voient « Service bientôt disponible » et ne peuvent pas commander.";
+  if (!$("#serviceBtn").classList.contains("armed")) $("#serviceBtn").textContent = st.commandesOuvertes ? "Fermer les commandes" : "Ouvrir les commandes";
+  $("#waNote").textContent = st.notifWhatsApp
+    ? "Notification WhatsApp activée : vous recevez un message à chaque inscription de cabine."
+    : "Notification WhatsApp non configurée (variables CALLMEBOT_PHONE et CALLMEBOT_APIKEY dans Railway).";
+}
+$("#serviceBtn").addEventListener("click", async () => {
+  const b = $("#serviceBtn");
+  if (!b.classList.contains("armed")) {
+    b.classList.add("armed"); b.textContent = serviceOuvert ? "Confirmer la fermeture" : "Confirmer l'ouverture";
+    setTimeout(() => { b.classList.remove("armed"); loadOrders(); }, 4000); return;
+  }
+  b.classList.remove("armed");
+  try { await call("/api/admin/settings", { method: "POST", body: { commandesOuvertes: !serviceOuvert } }); toast("C'est fait."); }
+  catch (e) { toast(e.message); }
+  loadOrders();
+});
+$("#waTestBtn").addEventListener("click", async () => {
+  try { await call("/api/admin/test-whatsapp", { method: "POST" }); toast("Message envoyé, regardez WhatsApp."); }
+  catch (e) { toast(e.message); }
+});
+
 let lastSig = "", lastPending = 0;
 async function loadOrders() {
   try {
@@ -131,6 +160,7 @@ async function loadOrders() {
     delai = st.delai;
     $("#who").textContent = `${st.cabinesEnLigne} cabine(s) en ligne`;
     $("#dbWarn").hidden = st.persistent;
+    renderService(st);
     $("#pendCount").textContent = st.cabinesEnAttente; $("#pendCount").hidden = !st.cabinesEnAttente;
     if (st.cabinesEnAttente > lastPending && !firstLoad) alerte.ring("Allô Cabine", "Nouvelle cabine à valider");
     lastPending = st.cabinesEnAttente;

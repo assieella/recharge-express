@@ -16,6 +16,29 @@ if (!db.persistent) {
   console.warn("⚠️  Base de données temporaire (pas de DATABASE_URL). Ajoutez PostgreSQL sur Railway pour garder les données.");
 }
 
+// ------------------------------------------------------------------ réglages modifiables depuis l'admin
+// Commandes fermées par défaut tant que l'admin ne les ouvre pas (aucune cabine partenaire au lancement)
+let commandesOuvertes = false;
+{
+  const r = await db.q("SELECT value FROM settings WHERE key='commandes_ouvertes'");
+  commandesOuvertes = r.rows[0] ? r.rows[0].value === "1" : false;
+}
+const MSG_FERME = "Service bientôt disponible. Nous lançons Allô Cabine très prochainement, revenez vite !";
+
+// ------------------------------------------------------------------ notification WhatsApp (CallMeBot, gratuit)
+// Variables Railway : CALLMEBOT_PHONE (ex. +2250504775774) et CALLMEBOT_APIKEY
+async function notifWhatsApp(texte) {
+  const phone = process.env.CALLMEBOT_PHONE, key = process.env.CALLMEBOT_APIKEY;
+  if (!phone || !key) return false;
+  try {
+    const url = `${process.env.CALLMEBOT_URL || "https://api.callmebot.com/whatsapp.php"}?phone=${encodeURIComponent(phone)}&apikey=${encodeURIComponent(key)}&text=${encodeURIComponent(texte)}`;
+    const r = await fetch(url, { signal: AbortSignal.timeout(15000) });
+    const body = await r.text();
+    if (!r.ok || /error|invalid/i.test(body.slice(0, 300))) { console.warn("Notification WhatsApp refusée :", r.status, body.slice(0, 200)); return false; }
+    return true;
+  } catch (e) { console.warn("Notification WhatsApp impossible :", e.message); return false; }
+}
+
 const app = express();
 app.set("trust proxy", true);
 app.use(express.json({ limit: "20kb" }));
@@ -162,6 +185,8 @@ app.get("/api/config", (req, res) => {
     orangeMoneyLien: CONFIG.orangeMoneyLien || null,
     waveLien: !!CONFIG.waveLienMarchand,
     whatsappEquipe: CONFIG.whatsappEquipe,
+    commandesOuvertes,
+    messageFerme: MSG_FERME,
     operateurs: OPS,
     offres: OFFRES
   });
@@ -186,6 +211,7 @@ function clientView(o) {
 }
 
 app.post("/api/orders", wrap(async (req, res) => {
+  if (!commandesOuvertes) return fail(res, 503, MSG_FERME);
   if (limited("order:" + req.ip, 40, 10 * 60e3)) return fail(res, 429, "Trop de commandes. Réessayez plus tard.");
   const { operator, phone, amount, wavePhone, kind = "credit", offerId, description } = req.body || {};
   if (!OPS[operator]) return fail(res, 400, "Opérateur inconnu.");
@@ -314,6 +340,11 @@ app.post("/api/cabine/inscription", wrap(async (req, res) => {
        VALUES ($1,$2,$3,$4,$5,FALSE,TRUE,$6,$7,$8,$9,$10,now(),$11)`,
       [name, phone, hashPin(pin, salt), salt, ops, gerant, commune, wave || phone, reunion, CONFIG.cguVersion, req.ip]);
     res.json({ ok: true });
+    try {
+    const fmt = (p) => p.replace(/(\d{2})(?=\d)/g, "$1 ");
+    const creneau = { matin: "matin", "apres-midi": "après-midi", soir: "soir" }[reunion] || "non précisé";
+    notifWhatsApp(`🆕 Allô Cabine : nouvelle cabine inscrite\n\nCabine : ${name}\nGérant : ${gerant}\nCommune : ${commune}\nTéléphone : ${fmt(phone)}\nOpérateurs : ${String(ops).split(",").map((k) => (OPS[k] && OPS[k].nom) || k).join(", ")}\nRéunion : ${creneau}\n\nÀ valider sur https://www.allocabine.com/admin`);
+    } catch (e) { console.warn("Notification inscription :", e.message); }
   } catch (e) {
     if (String(e.message).includes("unique") || e.code === "23505") return fail(res, 409, "Ce numéro est déjà inscrit.");
     throw e;
@@ -483,7 +514,25 @@ app.get("/api/admin/status", needAdmin(async (req, res) => {
   const online = await db.q(
     `SELECT COUNT(*) FILTER (WHERE active AND available AND last_seen_at > now() - interval '30 seconds')::int AS n,
             COUNT(*) FILTER (WHERE pending)::int AS attente FROM cabines`);
-  res.json({ persistent: db.persistent, mode: db.mode, cabinesEnLigne: online.rows[0].n, cabinesEnAttente: online.rows[0].attente, delai: DELAI });
+  res.json({ persistent: db.persistent, mode: db.mode, cabinesEnLigne: online.rows[0].n, cabinesEnAttente: online.rows[0].attente, delai: DELAI,
+    commandesOuvertes, notifWhatsApp: !!(process.env.CALLMEBOT_PHONE && process.env.CALLMEBOT_APIKEY) });
+}));
+
+app.post("/api/admin/settings", needAdmin(async (req, res) => {
+  const b = req.body || {};
+  if (typeof b.commandesOuvertes === "boolean") {
+    await db.q(`INSERT INTO settings(key, value) VALUES ('commandes_ouvertes', $1)
+                ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value`, [b.commandesOuvertes ? "1" : "0"]);
+    commandesOuvertes = b.commandesOuvertes;
+  }
+  res.json({ commandesOuvertes });
+}));
+
+app.post("/api/admin/test-whatsapp", needAdmin(async (req, res) => {
+  if (!process.env.CALLMEBOT_PHONE || !process.env.CALLMEBOT_APIKEY) return fail(res, 400, "Ajoutez CALLMEBOT_PHONE et CALLMEBOT_APIKEY dans les variables Railway.");
+  const ok = await notifWhatsApp("✅ Allô Cabine : les notifications WhatsApp fonctionnent.");
+  if (!ok) return fail(res, 502, "Envoi refusé. Vérifiez le numéro et la clé CallMeBot.");
+  res.json({ ok: true });
 }));
 
 function adminOrderView(o) {

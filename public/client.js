@@ -37,6 +37,7 @@ function helpLinks(text) {
 
 // ---------------------------------------------------------------- accueil
 $$(".band").forEach((b) => b.addEventListener("click", () => {
+  if (CFG && CFG.commandesOuvertes === false) { toast(CFG.messageFerme); $("#soon").scrollIntoView({ behavior: "smooth", block: "center" }); return; }
   if (!CFG) return;
   state.op = b.dataset.op;
   setAccent(state.op);
@@ -322,6 +323,8 @@ $("#againBtn").addEventListener("click", () => {
     CFG = await api("/api/config");
     const min = CFG.grilleFrais[0].frais;
     $("#homeFoot").innerHTML = `Crédit et forfaits Orange, MTN et Moov en Côte d'Ivoire. <strong>Frais de service dès ${fcfa(min)}</strong>. Paiement par Wave ou Orange Money.`;
+    $("#soon").hidden = CFG.commandesOuvertes !== false;
+    document.body.classList.toggle("ferme", CFG.commandesOuvertes === false);
     refreshResume();
   } catch (e) {
     toast("Connexion impossible. Rechargez la page.");
