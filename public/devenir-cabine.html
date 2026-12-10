@@ -74,6 +74,11 @@
 .done-box{background:var(--bg);border:2px solid #1C8C4E;border-radius:1rem;padding:1.4rem}
 .done-box h3{font-family:var(--display);font-size:1.6rem;margin:0 0 .5rem}
 #inscription{scroll-margin-top:4.5rem}
+.cgu-box{background:var(--bg);border:2px solid var(--line);border-radius:1rem;padding:1rem;display:grid;gap:.7rem}
+.cgu-box p{margin:0;font-size:.95rem;line-height:1.5;color:var(--ink-soft)}
+.cgu-check{display:flex;gap:.6rem;align-items:flex-start;font-weight:700;cursor:pointer;line-height:1.4}
+.cgu-check input{width:1.3rem;height:1.3rem;margin-top:.1rem;accent-color:var(--flare);flex:none}
+.cgu-check a{color:var(--flare)}
 .faq details{border-bottom:1px solid var(--line);padding:1rem 0}
 .faq summary{font-weight:800;cursor:pointer;font-size:1.05rem}
 .faq p{margin:.6rem 0 0;color:var(--ink-soft);line-height:1.6;max-width:44rem}
@@ -178,6 +183,10 @@
           <div class="field"><label for="fPin">Choisissez un code secret (4 à 6 chiffres)</label>
             <input type="password" id="fPin" inputmode="numeric" maxlength="6" autocomplete="new-password" style="font-size:1.4rem;letter-spacing:.3em">
             <p class="hint">Gardez-le pour vous : il protège votre espace cabine.</p></div>
+          <div class="cgu-box">
+            <p><b>À retenir :</b> paiement chaque jour à 17 h sur votre Wave · 2 minutes pour faire une recharge acceptée · retrait du réseau après 10 commandes non honorées.</p>
+            <label class="cgu-check"><input type="checkbox" id="fCgu"> <span>J'ai lu et j'accepte les <a href="/cgu-partenaires" target="_blank" rel="noopener">Conditions générales de partenariat</a></span></label>
+          </div>
           <p class="err" id="err" hidden></p>
           <button class="cta" type="submit" id="submitBtn">Réserver ma place</button>
         </form>
@@ -198,12 +207,14 @@
         <p>Chaque jour à 17 h, nous vous versons sur votre numéro Wave le montant de toutes les recharges confirmées par les clients depuis le dernier versement. Une recharge confirmée après 17 h est payée le lendemain à 17 h. Vous suivez tout dans « Mes gains ».</p></details>
       <details><summary>Et si je suis occupé avec mes clients sur place&nbsp;?</summary>
         <p>Passez en « non disponible » en un geste. Les commandes iront aux autres cabines partenaires.</p></details>
+      <details><summary>Et si je n'honore pas une commande&nbsp;?</summary>
+        <p>Une commande acceptée mais pas rechargée dans le délai, ou déclarée faite alors que le client ne l'a pas reçue, compte comme « non honorée ». Au bout de 10, la cabine est retirée du réseau. Vous voyez votre compteur dans votre espace.</p></details>
       <details><summary>Que se passe-t-il quand toutes les places sont prises&nbsp;?</summary>
         <p>Vous pouvez quand même vous inscrire : votre demande passe en liste d'attente et nous vous appelons dès qu'une place se libère.</p></details>
     </div>
   </section>
 
-  <p class="legal page-legal">Cette plateforme est la propriété de TAPA CONSEIL.</p>
+  <p class="legal page-legal">Cette plateforme est la propriété de TAPA CONSEIL. · <a href="/cgu-partenaires" style="color:inherit">Conditions générales de partenariat</a></p>
 </div>
 <script src="/common.js"></script>
 <script>siteMenu("partenaire");</script>
@@ -232,7 +243,8 @@ $("#form").addEventListener("submit", async (e) => {
       name: $("#fName").value, gerant: $("#fGerant").value, commune: $("#fCommune").value,
       phone: ciDigits($("#fPhone").value), wavePhone: wave || null, pin: $("#fPin").value,
       operators: $$("input[name=fOps]:checked").map((x) => x.value),
-      reunion: ($("input[name=fMeet]:checked") || {}).value
+      reunion: ($("input[name=fMeet]:checked") || {}).value,
+      cgu: $("#fCgu").checked
     } });
     $("#form").hidden = true; $("#doneBox").hidden = false;
     if (complet) $("#doneBox h3").textContent = "Vous êtes sur la liste d'attente";

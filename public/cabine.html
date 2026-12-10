@@ -45,6 +45,13 @@
       <button data-tab="t-gains" aria-pressed="false">Mes gains</button>
     </nav>
 
+    <div class="body" id="t-cgu" hidden>
+      <h3 class="section-title">Conditions générales de partenariat</h3>
+      <p class="meta">Lisez et acceptez les conditions pour recevoir des commandes.</p>
+      <iframe src="/cgu-partenaires?embed=1" title="Conditions générales de partenariat" style="width:100%;height:55vh;border:2px solid var(--line);border-radius:1rem;background:#fff"></iframe>
+      <label style="display:flex;gap:.6rem;align-items:flex-start;font-weight:700;cursor:pointer"><input type="checkbox" id="cguCheck" style="width:1.3rem;height:1.3rem;accent-color:var(--flare)"> J'ai lu et j'accepte les Conditions générales de partenariat</label>
+      <button class="cta" id="cguBtn">Accepter et continuer</button>
+    </div>
     <div class="body" id="t-orders">
       <button class="switch" id="availSwitch" role="switch" aria-checked="false">
         <span><span id="availText">Je ne suis pas disponible</span><span class="meta" style="display:block;font-weight:600">Active pour recevoir les commandes</span></span>

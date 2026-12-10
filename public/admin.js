@@ -164,7 +164,8 @@ $("#cabForm").addEventListener("submit", async (e) => {
 
 async function loadCabines() {
   try {
-    const list = await call("/api/admin/cabines");
+    const data = await call("/api/admin/cabines");
+    const list = data.cabines, seuil = data.seuilNonHonorees;
     const pend = list.filter((c) => c.pending);
     $("#pendCount").textContent = pend.length; $("#pendCount").hidden = !pend.length;
     const pendHtml = pend.map((c) => `
@@ -186,6 +187,7 @@ async function loadCabines() {
         <div class="card-head"><b>${esc(c.name)}</b>
           <span class="status-pill ${c.active ? (c.en_ligne ? "terminee" : "annulee") : "a_verifier"}">${c.active ? (c.en_ligne ? "En ligne" : "Hors ligne") : "Désactivée"}</span></div>
         <p class="meta">${fmtPhone(c.phone)}${c.commune ? " · " + esc(c.commune) : ""}${c.gerant ? " · " + esc(c.gerant) : ""} · vue à ${c.last_seen_at ? heure(c.last_seen_at) : "jamais"}</p>
+        <p class="meta">Non honorées : <b style="color:${c.non_honorees >= Math.ceil(seuil * .7) ? "var(--blaze)" : "inherit"}">${c.non_honorees} / ${seuil}</b>${!c.active && c.non_honorees >= seuil ? " · retirée automatiquement" : ""} · ${c.cgu_version === data.cguVersion ? `conditions acceptées le ${heure(c.cgu_accepted_at)}` : "<b>conditions pas encore acceptées</b>"}</p>
         <div class="checks">${Object.keys(OP_NAMES).map((k) =>
           `<label><input type="checkbox" data-op="${k}" ${ops.includes(k) ? "checked" : ""}> ${OP_NAMES[k]}</label>`).join("")}</div>
         <div class="actions">

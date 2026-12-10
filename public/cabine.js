@@ -57,6 +57,12 @@ async function poll() {
 
 function render() {
   const f = feed;
+  // Conditions à accepter avant de recevoir des commandes
+  const needCgu = !f.cabine.cguOk;
+  $("#t-cgu").hidden = !needCgu;
+  $(".navtabs").hidden = needCgu;
+  if (needCgu) { $("#t-orders").hidden = true; $("#t-gains").hidden = true; $("#who").textContent = f.cabine.name; return; }
+  else if ($("#t-orders").hidden && $("#t-gains").hidden) $("#t-orders").hidden = false;
   $("#who").textContent = f.cabine.name;
   const sw = $("#availSwitch");
   sw.setAttribute("aria-checked", String(f.cabine.available));
@@ -161,7 +167,8 @@ async function loadGains() {
       ["Déjà réglé", fcfa(g.regle), false],
       ["Reste à recevoir", fcfa(g.reste), true],
       ["En attente du client", fcfa(g.en_attente), false],
-      ["Commandes terminées", String(g.terminees), false]
+      ["Commandes terminées", String(g.terminees), false],
+      ["Commandes non honorées", `${g.nonHonorees} / ${g.seuilNonHonorees}`, g.nonHonorees >= Math.ceil(g.seuilNonHonorees * .7)]
     ].map(([l, v, key]) => `<div class="tile ${key ? "key" : ""}"><span>${l}</span><b>${v}</b></div>`).join("");
     $("#regList").innerHTML = g.reglements.length
       ? g.reglements.map((r) => `<div class="row-line"><span>${heure(r.created_at)} · ${esc(r.method || "")} ${esc(r.reference || "")}</span><b>${fcfa(r.amount)}</b></div>`).join("")
@@ -171,6 +178,12 @@ async function loadGains() {
       : `<p class="meta">Aucune commande pour le moment.</p>`;
   } catch (e) { toast(e.message); }
 }
+
+$("#cguBtn").addEventListener("click", async () => {
+  if (!$("#cguCheck").checked) { toast("Cochez la case pour accepter les conditions."); return; }
+  try { await call("/api/cabine/cgu", { method: "POST", body: { accept: true } }); toast("Merci ! Vous pouvez recevoir des commandes."); await poll(); }
+  catch (e) { toast(e.message); }
+});
 
 // ---------------------------------------------------------------- démarrage
 function start() {

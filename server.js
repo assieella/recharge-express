@@ -303,12 +303,14 @@ app.post("/api/cabine/inscription", wrap(async (req, res) => {
   if (b.wavePhone && !wave) return fail(res, 400, "Numéro Wave invalide.");
   if (!/^\d{4,6}$/.test(pin)) return fail(res, 400, "Code secret de 4 à 6 chiffres.");
   if (!ops) return fail(res, 400, "Choisissez au moins un opérateur.");
+  if (b.cgu !== true) return fail(res, 400, "Vous devez accepter les Conditions générales de partenariat.");
   const salt = crypto.randomBytes(16).toString("hex");
   try {
     await db.q(
-      `INSERT INTO cabines(name, phone, pin_hash, pin_salt, operators, active, pending, gerant, commune, wave_phone, reunion)
-       VALUES ($1,$2,$3,$4,$5,FALSE,TRUE,$6,$7,$8,$9)`,
-      [name, phone, hashPin(pin, salt), salt, ops, gerant, commune, wave || phone, reunion]);
+      `INSERT INTO cabines(name, phone, pin_hash, pin_salt, operators, active, pending, gerant, commune, wave_phone, reunion,
+         cgu_version, cgu_accepted_at, cgu_ip)
+       VALUES ($1,$2,$3,$4,$5,FALSE,TRUE,$6,$7,$8,$9,$10,now(),$11)`,
+      [name, phone, hashPin(pin, salt), salt, ops, gerant, commune, wave || phone, reunion, CONFIG.cguVersion, req.ip]);
     res.json({ ok: true });
   } catch (e) {
     if (String(e.message).includes("unique") || e.code === "23505") return fail(res, 409, "Ce numéro est déjà inscrit.");
@@ -371,18 +373,27 @@ app.get("/api/cabine/feed", needCabine(async (req, res) => {
      ORDER BY accepted_at LIMIT 1`, [c.id]);
   const waiting = await db.q(
     "SELECT * FROM orders WHERE cabine_id=$1 AND status='effectuee' ORDER BY done_at DESC", [c.id]);
-  const available = c.available
+  const cguOk = c.cgu_version === CONFIG.cguVersion;
+  const available = c.available && cguOk
     ? await db.q(
         "SELECT * FROM orders WHERE status='disponible' AND operator = ANY($1) ORDER BY paid_at LIMIT 20", [ops])
     : { rows: [] };
   res.json({
-    cabine: { name: c.name, available: c.available, operators: ops },
+    cabine: { name: c.name, available: c.available, operators: ops, cguOk, cguVersion: CONFIG.cguVersion },
     serverTime: new Date(),
     delai: DELAI,
     current: current.rows[0] ? cabineOrderView(current.rows[0], true) : null,
     waiting: waiting.rows.map((o) => cabineOrderView(o, false)),
     available: available.rows.map((o) => cabineOrderView(o, false))
   });
+}));
+
+// Acceptation des conditions (cabines créées par l'admin, ou nouvelle version des conditions)
+app.post("/api/cabine/cgu", needCabine(async (req, res) => {
+  if (!(req.body && req.body.accept === true)) return fail(res, 400, "Cochez la case pour accepter les conditions.");
+  await db.q("UPDATE cabines SET cgu_version=$2, cgu_accepted_at=now(), cgu_ip=$3 WHERE id=$1",
+    [req.cabine.id, CONFIG.cguVersion, req.ip]);
+  res.json({ ok: true });
 }));
 
 app.post("/api/cabine/available", needCabine(async (req, res) => {
@@ -394,6 +405,7 @@ app.post("/api/cabine/available", needCabine(async (req, res) => {
 app.post("/api/cabine/orders/:id/accept", needCabine(async (req, res) => {
   const id = Number.parseInt(req.params.id, 10);
   const c = req.cabine;
+  if (c.cgu_version !== CONFIG.cguVersion) return fail(res, 409, "Acceptez d'abord les Conditions générales de partenariat.");
   if (!c.available) return fail(res, 409, "Passez en « Disponible » pour accepter des commandes.");
   const result = await db.tx(async (q) => {
     // Une cabine à la fois : on verrouille la ligne de la cabine
@@ -448,6 +460,7 @@ app.get("/api/cabine/gains", needCabine(async (req, res) => {
   const du = t.avance + t.commissions;
   res.json({
     ...t, du, regle: regle.rows[0].regle, reste: du - regle.rows[0].regle,
+    nonHonorees: req.cabine.non_honorees, seuilNonHonorees: CONFIG.seuilNonHonorees,
     recent: recent.rows.map((o) => cabineOrderView(o, false)),
     reglements: regs.rows
   });
@@ -534,22 +547,38 @@ app.post("/api/admin/orders/:id/action", needAdmin(async (req, res) => {
       return fail(res, 409, "Action impossible sur cette commande.");
     }
   }
+  // Une commande redonnée aux cabines après vérification compte comme « non honorée » pour la cabine qui l'avait
+  let fautive = null;
+  if (action === "remettre_disponible") {
+    const chk = await db.q("SELECT cabine_id FROM orders WHERE id=$1 AND status='a_verifier'", [id]);
+    fautive = chk.rows[0] ? chk.rows[0].cabine_id : null;
+  }
   const extra = rule.incident ? " AND incident=$3" : "";
   const params = rule.incident ? [id, rule.from, rule.incident] : [id, rule.from];
   const r = await db.q(
     `UPDATE orders SET ${rule.set}, updated_at=now() WHERE id=$1 AND status = ANY($2)${extra} RETURNING *`, params);
   if (!r.rows[0]) return fail(res, 409, "La commande a changé entre-temps. Actualisez.");
   await logEvent(db.q, id, "admin", action);
+  if (fautive) {
+    const c = await db.q("UPDATE cabines SET non_honorees = non_honorees + 1 WHERE id=$1 RETURNING non_honorees", [fautive]);
+    const n = c.rows[0] ? c.rows[0].non_honorees : 0;
+    await logEvent(db.q, id, "systeme", "non_honoree", `cabine ${fautive} : ${n}/${CONFIG.seuilNonHonorees}`);
+    if (n >= CONFIG.seuilNonHonorees) {
+      await db.q("UPDATE cabines SET active=FALSE, available=FALSE WHERE id=$1", [fautive]);
+      await db.q("DELETE FROM sessions WHERE role='cabine' AND cabine_id=$1", [fautive]);
+      await logEvent(db.q, id, "systeme", "cabine_retiree", `cabine ${fautive}`);
+    }
+  }
   res.json(adminOrderView(r.rows[0]));
 }));
 
 app.get("/api/admin/cabines", needAdmin(async (req, res) => {
   const r = await db.q(
     `SELECT c.id, c.name, c.phone, c.operators, c.active, c.available, c.last_seen_at, c.created_at,
-       c.pending, c.gerant, c.commune, c.wave_phone, c.reunion,
+       c.pending, c.gerant, c.commune, c.wave_phone, c.reunion, c.non_honorees, c.cgu_version, c.cgu_accepted_at,
        (c.available AND c.last_seen_at > now() - interval '30 seconds') AS en_ligne
      FROM cabines c ORDER BY c.pending DESC, c.id`);
-  res.json(r.rows);
+  res.json({ seuilNonHonorees: CONFIG.seuilNonHonorees, cguVersion: CONFIG.cguVersion, cabines: r.rows });
 }));
 
 function cleanOps(list) {
@@ -594,6 +623,8 @@ app.patch("/api/admin/cabines/:id", needAdmin(async (req, res) => {
   }
   if (typeof b.active === "boolean") {
     await db.q("UPDATE cabines SET active=$2, available = available AND $2 WHERE id=$1", [id, b.active]);
+    // Réactiver une cabine remet son compteur de commandes non honorées à zéro
+    if (b.active) await db.q("UPDATE cabines SET non_honorees=0 WHERE id=$1", [id]);
     if (!b.active) await db.q("DELETE FROM sessions WHERE role='cabine' AND cabine_id=$1", [id]);
   }
   if (b.operators) {

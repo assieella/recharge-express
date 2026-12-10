@@ -27,6 +27,11 @@ export default {
   // Numéro WhatsApp du service client (10 chiffres, sans +225)
   whatsappEquipe: "0160254102",
 
+  // Conditions générales de partenariat : changer la date oblige les cabines à les accepter à nouveau
+  cguVersion: "2026-12-09",
+  // Nombre de commandes non honorées avant le retrait automatique d'une cabine
+  seuilNonHonorees: 10,
+
   // Nombre de places proposées aux cabines partenaires (affiché sur la page d'inscription)
   placesPartenaires: 20,
 
