@@ -149,6 +149,24 @@
           <span class="num">2</span>
           <div>
             <h3>Reviens ici et confirme</h3>
+            <div class="field" style="margin-top:.6rem">
+              <label for="payerPhone">Numéro qui a payé</label>
+              <input type="tel" id="payerPhone" inputmode="tel" autocomplete="tel" placeholder="07 00 00 00 00">
+            </div>
+            <div class="field">
+              <span class="legend">Capture du reçu</span>
+              <label class="upload" id="recuBox">
+                <input type="file" id="recuFile" accept="image/*" hidden>
+                <img id="recuPreview" alt="Aperçu du reçu" hidden>
+                <span id="recuLabel">📎 Ajouter la capture d'écran du paiement</span>
+              </label>
+              <p class="hint">Fais une capture d'écran de la confirmation de paiement, puis ajoute-la ici.</p>
+            </div>
+            <div class="field">
+              <label for="payRef">Identifiant de la transaction <span class="opt">(si tu n'as pas de capture)</span></label>
+              <input type="text" id="payRef" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" placeholder="Recopie-le depuis ton reçu">
+              <p class="hint" id="refHint">Tu le trouves dans le reçu du paiement, dans l'historique de ton application.</p>
+            </div>
             <button class="cta" id="paidBtn">J'ai payé</button>
           </div>
         </li>
@@ -185,8 +203,8 @@
 
   <p class="legal page-legal">Cette plateforme est la propriété de TAPA CONSEIL.</p>
 </div>
-<script src="/common.js"></script>
+<script src="/common.js?v=15"></script>
 <script>siteMenu("commander");</script>
-<script src="/client.js"></script>
+<script src="/client.js?v=15"></script>
 </body>
 </html>

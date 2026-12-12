@@ -328,3 +328,23 @@ body.ferme .band{opacity:.55}
 .edit label{display:flex;flex-direction:column;gap:.25rem;font-weight:800;font-size:.85rem}
 .edit input{padding:.55rem .8rem;border:2px solid var(--line);border-radius:.75rem;background:var(--field);font:inherit;font-weight:600}
 .edit .actions{grid-column:1/-1}
+
+/* Paiements : validation automatique et contrôle */
+.auto-form{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 1rem;margin-top:.8rem;padding-top:.8rem;border-top:2px dashed var(--line)}
+.auto-form>b{flex-basis:100%}
+.auto-form label{display:flex;align-items:center;gap:.4rem;font-weight:700;font-size:.92rem}
+.auto-form input[type=number]{padding:.45rem .7rem;border:2px solid var(--line);border-radius:.6rem;background:var(--field);font:inherit}
+.auto-form .meta{flex-basis:100%}
+.blocked{margin-top:.8rem}.blocked summary{cursor:pointer;font-weight:800}
+.card.auto{border-color:#0A8FBF}
+.auto-note{margin:.5rem 0 0;padding:.5rem .7rem;border-radius:.6rem;background:#E6F5FB;color:#075A78;font-weight:700;font-size:.88rem}
+.ref{font-family:ui-monospace,Menlo,monospace;letter-spacing:.02em}
+
+/* Capture du reçu */
+.field .upload,.upload{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.5rem;min-height:5.5rem;padding:.9rem;border:2px dashed var(--line);border-radius:1rem;background:var(--field);cursor:pointer;text-align:center;font-weight:800;color:var(--ink-soft)}
+.upload.ok{border-style:solid;border-color:#1C8C4E;color:#1C8C4E}
+.upload img{max-height:14rem;max-width:100%;border-radius:.6rem;box-shadow:0 4px 14px rgba(43,13,18,.15)}
+.opt{font-weight:600;color:var(--ink-soft);font-size:.85rem}
+.lightbox{position:fixed;inset:0;z-index:100;background:rgba(20,6,9,.82);display:flex;align-items:center;justify-content:center;padding:1rem}
+.lightbox>div{display:flex;flex-direction:column;align-items:center;gap:.8rem;max-height:100%}
+.lightbox img{max-width:min(92vw,560px);max-height:80vh;border-radius:.8rem;background:#fff}

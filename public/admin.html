@@ -50,6 +50,14 @@
           <button class="btn line" id="waTestBtn">Tester la notification WhatsApp</button>
         </div>
         <p class="meta" id="waNote"></p>
+        <form id="autoForm" class="auto-form">
+          <b>Validation automatique des paiements</b>
+          <label class="sw"><input type="checkbox" id="autoOn"> Envoyer directement aux cabines les clients de confiance</label>
+          <label>Montant maximum par commande <input type="number" id="autoMax" min="100" max="50000" step="100" style="max-width:8rem"> F</label>
+          <button class="btn line" type="submit">Enregistrer</button>
+          <p class="meta" id="autoNote" style="margin:0"></p>
+        </form>
+        <details class="blocked"><summary>Numéros bloqués <span id="blockCount"></span></summary><div id="blockList"></div></details>
       </div>
       <button class="btn line" id="soundBtn" style="align-self:flex-start">Activer les alertes sonores</button>
       <div class="cols">
@@ -115,8 +123,8 @@
 
   <p class="legal page-legal">Cette plateforme est la propriété de TAPA CONSEIL.</p>
 </div>
-<script src="/common.js?v=13"></script>
+<script src="/common.js?v=15"></script>
 <script>siteMenu("admin");</script>
-<script src="/admin.js?v=13"></script>
+<script src="/admin.js?v=15"></script>
 </body>
 </html>

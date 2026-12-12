@@ -44,6 +44,15 @@ function lineOrder(o) {
 function cabineLine(o) {
   return o.cabineName ? `<p class="meta">Cabine : <b>${esc(o.cabineName)}</b> (${fmtPhone(o.cabinePhone)})${o.reference ? ` · réf. <b>${esc(o.reference)}</b>` : ""}</p>` : "";
 }
+function payLine(o) {
+  const via = o.paymentMethod === "orange" ? "Orange Money" : "Wave";
+  return `<p class="meta">Payé par <b style="color:${o.paymentMethod === "orange" ? "#FF7900" : "#0A8FBF"}">${via}</b> depuis le <b>${fmtPhone(o.payerPhone || o.wavePhone || "") || "non précisé"}</b>${o.payRef ? ` · réf. <b class="ref">${esc(o.payRef)}</b>` : ""}</p>${o.hasReceipt ? `<button class="btn line" data-recu="${o.id}">📎 Voir le reçu</button>` : ""}`;
+}
+function autoLine(o) {
+  if (!o.autoPaid || o.checkedAt) return "";
+  return `<p class="auto-note">Envoyée automatiquement (client de confiance). Contrôle ce paiement dans ${o.paymentMethod === "orange" ? "Orange Money" : "Wave"}.</p>
+    <div class="actions">${btn(o.id, "paiement_controle", "Paiement vu ✓", "go")}${btn(o.id, "faux_paiement", "Faux paiement : bloquer", "stop", "Confirmer : paiement introuvable")}</div>`;
+}
 function btn(id, action, label, cls = "", confirmLabel = "") {
   return `<button class="btn ${cls}" data-id="${id}" data-action="${action}" ${confirmLabel ? `data-confirm="${esc(confirmLabel)}"` : ""}>${label}</button>`;
 }
@@ -57,9 +66,9 @@ function renderOrders(data) {
   $("#gPay").innerHTML = pay.length ? pay.map((o) => `
     <div class="card hot">${head(o)}
       <div class="card-head"><span class="big-amount">${fcfa(o.total)}</span><span class="meta">il y a ${depuis(o.paidClaimedAt, now)}</span></div>
-      <p class="meta">Payé par <b style="color:${o.paymentMethod === "orange" ? "#FF7900" : "#0A8FBF"}">${o.paymentMethod === "orange" ? "Orange Money" : "Wave"}</b> depuis le <b>${o.wavePhone ? fmtPhone(o.wavePhone) : "non précisé"}</b></p>
+      ${payLine(o)}
       ${lineOrder(o)}
-      <div class="actions">${btn(o.id, "paiement_recu", "Paiement reçu", "go")}${btn(o.id, "annuler", "Annuler", "stop", "Confirmer l'annulation")}</div>
+      <div class="actions">${btn(o.id, "paiement_recu", "Paiement reçu", "go")}${btn(o.id, "faux_paiement", "Faux paiement : bloquer", "stop", "Confirmer : paiement introuvable")}${btn(o.id, "annuler", "Annuler", "line", "Confirmer l'annulation")}</div>
     </div>`).join("") : `<p class="empty">Aucun paiement à vérifier.</p>`;
 
   $("#gIncident").innerHTML = inc.length ? inc.map((o) => {
@@ -89,7 +98,7 @@ function renderOrders(data) {
       info = cabineLine(o) + `<p class="meta">Attente du client depuis ${depuis(o.doneAt, now)}</p>`;
       acts = btn(o.id, "terminer", "Terminer pour le client", "line", "Confirmer : terminer");
     }
-    return `<div class="card">${head(o)}${lineOrder(o)}${info}${acts ? `<div class="actions">${acts}</div>` : ""}</div>`;
+    return `<div class="card${o.autoPaid && !o.checkedAt ? " auto" : ""}">${head(o)}${lineOrder(o)}${o.autoPaid ? payLine(o) : ""}${info}${acts ? `<div class="actions">${acts}</div>` : ""}${autoLine(o)}</div>`;
   }).join("") : `<p class="empty">Rien en cours.</p>`;
 
   $("#unpaidCount").textContent = unpaid.length ? `(${unpaid.length})` : "";
@@ -100,9 +109,10 @@ function renderOrders(data) {
 
   $("#gRecent").innerHTML = data.recent.length ? data.recent.map((o) => `
     <div class="row-line"><span>n° ${o.numero} · ${OP_NAMES[o.operator]} · ${o.kind === "credit" ? "Crédit" : esc(o.label)} · ${fmtPhone(o.phone)} · <span class="status-pill ${o.status}">${esc(o.statusLabel)}${o.status === "annulee" && o.incident === "expiree" ? " (non payée)" : o.status === "annulee" && o.incident === "client" ? " (par le client)" : ""}</span>${o.cabineName ? " · " + esc(o.cabineName) : ""}
-      ${o.status === "annulee" && ["expiree", "client"].includes(o.incident) ? btn(o.id, "paiement_recu", "Paiement reçu quand même", "line", "Confirmer : paiement vérifié dans Wave") : ""}</span><b>${fcfa(o.total)}</b></div>`).join("")
+      ${o.status === "annulee" && ["expiree", "client"].includes(o.incident) ? btn(o.id, "paiement_recu", "Paiement reçu quand même", "line", "Confirmer : paiement vérifié dans Wave") : ""}${o.incident === "faux_paiement" ? " · <b style=\"color:var(--blaze)\">faux paiement</b>" : ""}</span><b>${fcfa(o.total)}</b></div>${o.autoPaid && !o.checkedAt && o.status !== "annulee" ? `<div class="card auto" style="margin:.3rem 0 .8rem">${payLine(o)}${autoLine(o)}</div>` : ""}`).join("")
     : `<p class="meta">Aucune pour le moment.</p>`;
 
+  $$("[data-recu]").forEach((b) => b.addEventListener("click", () => voirRecu(b.dataset.recu)));
   $$("[data-action]").forEach((b) => {
     const run = () => act(b.dataset.id, b.dataset.action);
     if (b.dataset.confirm) twoStep(b, b.dataset.confirm, run);
@@ -117,14 +127,39 @@ function renderOrders(data) {
   firstLoad = false;
 }
 
+async function voirRecu(id) {
+  try {
+    const r = await fetch(`/api/admin/orders/${id}/receipt`, { headers: { Authorization: "Bearer " + token } });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "Capture introuvable.");
+    const url = URL.createObjectURL(await r.blob());
+    const box = document.createElement("div");
+    box.className = "lightbox";
+    box.innerHTML = `<div><img src="${url}" alt="Reçu de la commande n° ${id}"><button class="btn">Fermer</button></div>`;
+    const close = () => { URL.revokeObjectURL(url); box.remove(); };
+    box.addEventListener("click", (e) => { if (e.target === box || e.target.tagName === "BUTTON") close(); });
+    document.body.appendChild(box);
+  } catch (x) { toast(x.message); }
+}
 async function act(id, action) {
-  try { await call(`/api/admin/orders/${id}/action`, { method: "POST", body: { action } }); toast("C'est fait."); }
+  try {
+    const r = await call(`/api/admin/orders/${id}/action`, { method: "POST", body: { action } });
+    toast(action === "faux_paiement"
+      ? (r.dejaRechargee ? "Numéros bloqués. Attention : la recharge était déjà prise par une cabine." : "Commande annulée et numéros bloqués.")
+      : "C'est fait.");
+    if (action === "faux_paiement") loadBlocked();
+  }
   catch (e) { toast(e.message); }
   loadOrders();
 }
 
-let serviceOuvert = null;
+let serviceOuvert = null, autoInit = false;
 function renderService(st) {
+  if (!autoInit || !$("#autoForm").contains(document.activeElement)) {
+    $("#autoOn").checked = st.autoLiberation; $("#autoMax").value = st.plafondAuto; autoInit = true;
+  }
+  $("#autoNote").textContent = st.autoLiberation
+    ? `Actif : un client qui a déjà eu un paiement vérifié par toi part directement aux cabines, jusqu'à ${st.plafondAuto.toLocaleString("fr-FR")} F et ${st.autoParJour} commandes par jour. Les autres attendent ta validation.`
+    : "Désactivé : tous les paiements attendent ta validation.";
   serviceOuvert = st.commandesOuvertes;
   $("#serviceState").textContent = st.commandesOuvertes ? "Ouvertes" : "Fermées";
   $("#serviceState").className = "status-pill " + (st.commandesOuvertes ? "terminee" : "annulee");
@@ -151,6 +186,25 @@ $("#serviceBtn").addEventListener("click", async () => {
   } finally { b.disabled = false; }
   loadOrders();
 });
+$("#autoForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try {
+    await call("/api/admin/settings", { method: "POST", body: { autoLiberation: $("#autoOn").checked, plafondAuto: $("#autoMax").value } });
+    toast("Réglage enregistré."); $("#autoOn").blur(); $("#autoMax").blur();
+  } catch (x) { toast(x.message); }
+  loadOrders();
+});
+async function loadBlocked() {
+  try {
+    const list = await call("/api/admin/blocked");
+    $("#blockCount").textContent = list.length ? `(${list.length})` : "";
+    $("#blockList").innerHTML = list.length ? list.map((b) => `<div class="row-line"><span><b>${fmtPhone(b.phone)}</b> · ${esc(b.reason || "")}${b.order_id ? ` · commande n° ${b.order_id}` : ""} · ${heure(b.created_at)}</span>
+      <button class="btn line" data-unblock="${esc(b.phone)}">Débloquer</button></div>`).join("") : `<p class="meta">Aucun numéro bloqué.</p>`;
+    $$("[data-unblock]").forEach((b) => twoStep(b, "Confirmer", async () => {
+      try { await call(`/api/admin/blocked/${b.dataset.unblock}`, { method: "DELETE" }); toast("Numéro débloqué."); loadBlocked(); } catch (x) { toast(x.message); }
+    }));
+  } catch (x) {}
+}
 $("#waTestBtn").addEventListener("click", async () => {
   try { await call("/api/admin/test-whatsapp", { method: "POST" }); toast("Message envoyé, regardez WhatsApp."); }
   catch (e) { toast(e.message); }
@@ -165,12 +219,13 @@ async function loadOrders() {
     $("#who").textContent = `${st.cabinesEnLigne} cabine(s) en ligne`;
     $("#dbWarn").hidden = st.persistent;
     renderService(st);
+    if (firstLoad) loadBlocked();
     $("#pendCount").textContent = st.cabinesEnAttente; $("#pendCount").hidden = !st.cabinesEnAttente;
     if (st.cabinesEnAttente > lastPending && !firstLoad) alerte.ring("Allô Cabine", "Nouvelle cabine à valider");
     lastPending = st.cabinesEnAttente;
     // On ne redessine pas pendant qu'un bouton attend sa confirmation
     if ($(".btn.armed")) return;
-    const sig = JSON.stringify(data.active.map((o) => [o.id, o.status, o.incident])) + data.recent.length;
+    const sig = JSON.stringify([...data.active, ...data.recent].map((o) => [o.id, o.status, o.incident, o.checkedAt]));
     if (sig !== lastSig || data.active.some((o) => ["disponible", "attribuee", "effectuee", "paiement_a_verifier"].includes(o.status))) {
       lastSig = sig;
       renderOrders(data);

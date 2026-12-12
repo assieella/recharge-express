@@ -178,6 +178,7 @@ $("#toRecap").addEventListener("click", () => {
   show("s-recap");
 });
 $("#wavePhone").addEventListener("input", (e) => { e.target.value = fmtPhone(ciDigits(e.target.value)); });
+$("#payerPhone").addEventListener("input", (e) => { e.target.value = fmtPhone(ciDigits(e.target.value)); });
 
 $("#createBtn").addEventListener("click", async () => {
   const btn = $("#createBtn");
@@ -211,6 +212,8 @@ function openOrder(o, token) {
     $("#omTab").hidden = !CFG.orangeMoneyLien;
     if (CFG.orangeMoneyLien) $("#omLink").href = CFG.orangeMoneyLien;
     setPay(store.get("moyenPaiement") === "orange" && CFG.orangeMoneyLien ? "orange" : "wave");
+    $("#payerPhone").value = $("#wavePhone").value || fmtPhone(o.phone);
+    $("#payRef").value = ""; resetRecu();
     if (o.waveUrl) { $("#waveLink").href = o.waveUrl; $("#waveLink").hidden = false; $("#merchantBox").hidden = true; }
     else { $("#waveLink").hidden = true; $("#merchantBox").hidden = false; $("#merchantNum").textContent = intl(CFG.numeroMarchandWave); }
     show("s-pay");
@@ -226,6 +229,9 @@ function setPay(m) {
   $$(".paytabs button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.pay === m)));
   $("#payWave").hidden = m !== "wave";
   $("#payOrange").hidden = m !== "orange";
+  $("#refHint").textContent = m === "orange"
+    ? "Tu le trouves dans le SMS de confirmation Orange Money ou dans l'historique Max it."
+    : "Tu le trouves dans Wave : touche ce paiement dans ton historique pour voir son identifiant.";
   store.set("moyenPaiement", m);
 }
 $$(".paytabs button").forEach((b) => b.addEventListener("click", () => setPay(b.dataset.pay)));
@@ -252,14 +258,54 @@ twoStep($("#cancelBtn"), "Confirmer l'annulation", async () => {
     toast("Commande annulée.");
   } catch (e) { toast(e.message); }
 });
+// Capture du reçu : réduite dans le téléphone avant l'envoi (≈ 100 à 300 Ko)
+let recuData = null;
+function lireImage(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const max = 1400, k = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      let q = 0.8, d = c.toDataURL("image/jpeg", q);
+      while (d.length > 900000 && q > 0.35) { q -= 0.15; d = c.toDataURL("image/jpeg", q); }
+      resolve(d);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("Image illisible. Refais la capture.")); };
+    img.src = url;
+  });
+}
+$("#recuFile").addEventListener("change", async (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  try {
+    recuData = await lireImage(f);
+    $("#recuPreview").src = recuData; $("#recuPreview").hidden = false;
+    $("#recuLabel").textContent = "✓ Capture ajoutée · toucher pour changer";
+    $("#recuBox").classList.add("ok");
+  } catch (x) { recuData = null; toast(x.message); }
+});
+function resetRecu() {
+  recuData = null; $("#recuFile").value = ""; $("#recuPreview").hidden = true; $("#recuPreview").removeAttribute("src");
+  $("#recuLabel").textContent = "📎 Ajouter la capture d'écran du paiement"; $("#recuBox").classList.remove("ok");
+}
+
 $("#paidBtn").addEventListener("click", async () => {
   const o = state.order, btn = $("#paidBtn");
   btn.disabled = true;
   try {
-    const r = await api(`/api/orders/${o.id}/paid`, { method: "POST", body: { t: o.token, method: state.pay || "wave" } });
+    const payer = ciDigits($("#payerPhone").value), ref = $("#payRef").value.replace(/\s+/g, "");
+    if (!ciValide(payer)) { toast("Indique le numéro qui a payé (10 chiffres)."); $("#payerPhone").focus(); return; }
+    if (!recuData && ref.length < 6) { toast("Ajoute la capture de ton reçu ou recopie l'identifiant de la transaction."); return; }
+    if (ref && ref.length < 6) { toast("L'identifiant de la transaction semble incomplet."); $("#payRef").focus(); return; }
+    btn.textContent = "Envoi…";
+    const r = await api(`/api/orders/${o.id}/paid`, { method: "POST", body: { t: o.token, method: state.pay || "wave", payer, ref, receipt: recuData || undefined } });
+    resetRecu();
     openOrder(r, o.token);
   } catch (e) { toast(e.message); }
-  finally { btn.disabled = false; }
+  finally { btn.disabled = false; btn.textContent = "J'ai payé"; }
 });
 
 // ---------------------------------------------------------------- suivi

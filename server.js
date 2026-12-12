@@ -19,10 +19,27 @@ if (!db.persistent) {
 // ------------------------------------------------------------------ réglages modifiables depuis l'admin
 // Commandes fermées par défaut tant que l'admin ne les ouvre pas (aucune cabine partenaire au lancement)
 let commandesOuvertes = false;
+// Envoi automatique aux cabines pour les clients de confiance (déjà payé une fois, paiement vérifié)
+let autoLiberation = true, plafondAuto = 2000;
+const AUTO_PAR_JOUR = 3;
 {
-  const r = await db.q("SELECT value FROM settings WHERE key='commandes_ouvertes'");
-  commandesOuvertes = r.rows[0] ? r.rows[0].value === "1" : false;
+  const r = await db.q("SELECT key, value FROM settings");
+  const S = Object.fromEntries(r.rows.map((x) => [x.key, x.value]));
+  commandesOuvertes = S.commandes_ouvertes === "1";
+  if (S.auto_liberation !== undefined) autoLiberation = S.auto_liberation === "1";
+  if (S.plafond_auto !== undefined) plafondAuto = Number.parseInt(S.plafond_auto, 10) || 2000;
 }
+async function saveSetting(key, value) {
+  await db.q(`INSERT INTO settings(key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value`, [key, String(value)]);
+}
+async function estBloque(...phones) {
+  const list = phones.filter(Boolean);
+  if (!list.length) return false;
+  const r = await db.q("SELECT 1 FROM blocked WHERE phone = ANY($1) LIMIT 1", [list]);
+  return !!r.rows[0];
+}
+const fmtTel = (p) => String(p || "").replace(/(\d{2})(?=\d)/g, "$1 ");
+const fcfaTxt = (n) => Number(n).toLocaleString("fr-FR").replace(/\u202f|\u00a0/g, " ") + " F";
 const MSG_FERME = "Service bientôt disponible. Nous lançons Allô Cabine très prochainement, revenez vite !";
 
 // ------------------------------------------------------------------ notification WhatsApp (CallMeBot, gratuit)
@@ -41,6 +58,8 @@ async function notifWhatsApp(texte) {
 
 const app = express();
 app.set("trust proxy", true);
+// La déclaration de paiement peut contenir une capture du reçu (image compressée par le téléphone)
+app.use("/api/orders/:id/paid", express.json({ limit: "1mb" }));
 app.use(express.json({ limit: "20kb" }));
 app.use((req, res, next) => {
   res.set("X-Content-Type-Options", "nosniff");
@@ -135,6 +154,8 @@ async function sweepTimeouts() {
     [CONFIG.expirationHeures ?? 3]
   );
   for (const row of x.rows) await logEvent(db.q, row.id, "systeme", "expiree");
+  // Les captures de reçus ne sont gardées que 60 jours
+  await db.q("DELETE FROM receipts WHERE created_at < now() - interval '60 days'");
 }
 setInterval(() => sweepTimeouts().catch(console.error), 10000).unref();
 
@@ -236,6 +257,7 @@ app.post("/api/orders", wrap(async (req, res) => {
     } else label = "Crédit";
   } else return fail(res, 400, "Type de recharge inconnu.");
   const w = wavePhone ? ciPhone(wavePhone) : null;
+  if (await estBloque(p, w)) return fail(res, 403, "Ce numéro ne peut pas commander. Contactez-nous sur WhatsApp.");
   const fee = frais(m);
   const token = newToken();
   const r = await db.q(
@@ -278,14 +300,74 @@ app.post("/api/orders/:id/cancel", wrap(async (req, res) => {
 app.post("/api/orders/:id/paid", wrap(async (req, res) => {
   const o = await clientOrder(req);
   if (!o) return fail(res, 404, "Commande introuvable.");
-  const method = req.body && req.body.method === "orange" && CONFIG.orangeMoneyLien ? "orange" : "wave";
-  const r = await db.q(
-    `UPDATE orders SET status='paiement_a_verifier', paid_claimed_at=now(), payment_method=$2, updated_at=now()
-     WHERE id=$1 AND status='attente_paiement' RETURNING *`,
-    [o.id, method]
-  );
-  if (r.rows[0]) await logEvent(db.q, o.id, "client", "dit_avoir_paye");
-  res.json(clientView(r.rows[0] || o));
+  if (o.status !== "attente_paiement") return res.json(clientView(o));
+  if (limited("paid:" + req.ip, 40, 10 * 60e3)) return fail(res, 429, "Trop d'essais. Réessayez dans quelques minutes.");
+  const body = req.body || {};
+  const method = body.method === "orange" && CONFIG.orangeMoneyLien ? "orange" : "wave";
+  const payer = ciPhone(body.payer);
+  const ref = String(body.ref || "").replace(/\s+/g, "").slice(0, 40);
+  if (!payer) return fail(res, 400, "Indique le numéro qui a fait le paiement (10 chiffres).");
+  // Capture du reçu (facultative si l'identifiant est donné)
+  let recu = null;
+  if (body.receipt) {
+    const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(body.receipt));
+    if (!m) return fail(res, 400, "La capture doit être une image (photo ou capture d'écran).");
+    const buf = Buffer.from(m[2], "base64");
+    const magic = buf.subarray(0, 12).toString("hex");
+    const okType = (m[1] === "image/jpeg" && magic.startsWith("ffd8ff")) || (m[1] === "image/png" && magic.startsWith("89504e47"))
+      || (m[1] === "image/webp" && buf.subarray(8, 12).toString() === "WEBP");
+    if (!okType || buf.length < 2000) return fail(res, 400, "Cette image ne peut pas être lue. Refais la capture.");
+    if (buf.length > 750 * 1024) return fail(res, 413, "Image trop lourde. Refais une capture d'écran.");
+    const hash = crypto.createHash("sha256").update(buf).digest("hex");
+    const dup = await db.q("SELECT order_id FROM receipts WHERE hash=$1 AND order_id<>$2", [hash, o.id]);
+    if (dup.rows[0]) return fail(res, 409, "Cette capture a déjà été envoyée pour une autre commande.");
+    recu = { mime: m[1], buf, hash };
+  }
+  if (!ref && !recu) return fail(res, 400, "Ajoute la capture de ton reçu ou recopie l'identifiant de la transaction.");
+  if (ref && !/^[A-Za-z0-9._\-]{6,40}$/.test(ref)) return fail(res, 400, "Recopie l'identifiant de la transaction indiqué sur ton reçu (au moins 6 caractères).");
+  if (ref) {
+    const used = await db.q("SELECT id FROM orders WHERE upper(pay_ref)=upper($1) AND id<>$2", [ref, o.id]);
+    if (used.rows[0]) return fail(res, 409, "Cet identifiant de transaction a déjà été utilisé pour une autre commande.");
+  }
+  const bloque = await estBloque(payer, o.phone, o.wave_phone);
+
+  // Client de confiance : au moins un paiement déjà vérifié par l'équipe depuis ce numéro
+  let auto = false;
+  if (autoLiberation && !bloque && o.total <= plafondAuto) {
+    const conf = await db.q(
+      `SELECT COUNT(*)::int AS n FROM orders WHERE (payer_phone=$1 OR (payer_phone IS NULL AND wave_phone=$1))
+         AND paid_at IS NOT NULL AND auto_paid=FALSE AND status <> 'annulee'`, [payer]);
+    const jour = await db.q(
+      `SELECT COUNT(*)::int AS n FROM orders WHERE payer_phone=$1 AND auto_paid AND paid_at > now() - interval '24 hours'`, [payer]);
+    auto = conf.rows[0].n > 0 && jour.rows[0].n < AUTO_PAR_JOUR;
+  }
+  let r;
+  try {
+    r = await db.q(
+      auto
+        ? `UPDATE orders SET status='disponible', paid_claimed_at=now(), paid_at=now(), auto_paid=TRUE, payment_method=$2, pay_ref=$3, payer_phone=$4, updated_at=now()
+           WHERE id=$1 AND status='attente_paiement' RETURNING *`
+        : `UPDATE orders SET status='paiement_a_verifier', paid_claimed_at=now(), payment_method=$2, pay_ref=$3, payer_phone=$4, updated_at=now()
+           WHERE id=$1 AND status='attente_paiement' RETURNING *`,
+      [o.id, method, ref || null, payer]);
+  } catch (e) {
+    if (String(e.message).includes("unique") || e.code === "23505") return fail(res, 409, "Cet identifiant de transaction a déjà été utilisé pour une autre commande.");
+    throw e;
+  }
+  const n = r.rows[0];
+  if (n && recu) {
+    await db.q(`INSERT INTO receipts(order_id, mime, data, hash) VALUES ($1,$2,$3,$4)
+                ON CONFLICT (order_id) DO UPDATE SET mime=EXCLUDED.mime, data=EXCLUDED.data, hash=EXCLUDED.hash, created_at=now()`,
+      [o.id, recu.mime, recu.buf, recu.hash]);
+  }
+  if (n) {
+    await logEvent(db.q, o.id, "client", auto ? "paiement_confiance_auto" : "dit_avoir_paye", `${method} ${ref || "(capture)"} depuis ${payer}`);
+    const via = method === "orange" ? "Orange Money" : "Wave";
+    notifWhatsApp(auto
+      ? `✅ Allô Cabine : commande n° ${o.id} envoyée automatiquement aux cabines (client de confiance)\n\n${fcfaTxt(o.total)} par ${via}\nRéf : ${ref || "—"}${recu ? "\n📎 Capture du reçu dans l'admin" : ""}\nPayeur : ${fmtTel(payer)}\n\nContrôle quand tu peux dans ${via}. Si le paiement n'y est pas : admin → « Faux paiement ».`
+      : `💰 Allô Cabine : paiement à vérifier, commande n° ${o.id}\n\n${fcfaTxt(o.total)} par ${via}\nRéf : ${ref || "—"}${recu ? "\n📎 Capture du reçu dans l'admin" : ""}\nPayeur : ${fmtTel(payer)}${bloque ? "\n⚠️ Numéro bloqué" : ""}\n\nVérifie dans ${via} puis valide : https://www.allocabine.com/admin`).catch(() => {});
+  }
+  res.json(clientView(n || o));
 }));
 
 app.post("/api/orders/:id/confirm", wrap(async (req, res) => {
@@ -515,17 +597,42 @@ app.get("/api/admin/status", needAdmin(async (req, res) => {
     `SELECT COUNT(*) FILTER (WHERE active AND available AND last_seen_at > now() - interval '30 seconds')::int AS n,
             COUNT(*) FILTER (WHERE pending)::int AS attente FROM cabines`);
   res.json({ persistent: db.persistent, mode: db.mode, cabinesEnLigne: online.rows[0].n, cabinesEnAttente: online.rows[0].attente, delai: DELAI,
-    commandesOuvertes, notifWhatsApp: !!(process.env.CALLMEBOT_PHONE && process.env.CALLMEBOT_APIKEY) });
+    commandesOuvertes, autoLiberation, plafondAuto, autoParJour: AUTO_PAR_JOUR,
+    notifWhatsApp: !!(process.env.CALLMEBOT_PHONE && process.env.CALLMEBOT_APIKEY) });
 }));
 
 app.post("/api/admin/settings", needAdmin(async (req, res) => {
   const b = req.body || {};
   if (typeof b.commandesOuvertes === "boolean") {
-    await db.q(`INSERT INTO settings(key, value) VALUES ('commandes_ouvertes', $1)
-                ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value`, [b.commandesOuvertes ? "1" : "0"]);
+    await saveSetting("commandes_ouvertes", b.commandesOuvertes ? "1" : "0");
     commandesOuvertes = b.commandesOuvertes;
   }
-  res.json({ commandesOuvertes });
+  if (typeof b.autoLiberation === "boolean") {
+    await saveSetting("auto_liberation", b.autoLiberation ? "1" : "0");
+    autoLiberation = b.autoLiberation;
+  }
+  if (b.plafondAuto !== undefined) {
+    const v = Number.parseInt(b.plafondAuto, 10);
+    if (!Number.isInteger(v) || v < 100 || v > 50000) return fail(res, 400, "Plafond entre 100 et 50 000 F.");
+    await saveSetting("plafond_auto", v);
+    plafondAuto = v;
+  }
+  res.json({ commandesOuvertes, autoLiberation, plafondAuto });
+}));
+
+app.get("/api/admin/orders/:id/receipt", needAdmin(async (req, res) => {
+  const r = await db.q("SELECT mime, data FROM receipts WHERE order_id=$1", [Number.parseInt(req.params.id, 10)]);
+  if (!r.rows[0]) return fail(res, 404, "Pas de capture pour cette commande.");
+  res.set("Content-Type", r.rows[0].mime).set("Cache-Control", "private, no-store").send(Buffer.from(r.rows[0].data));
+}));
+
+app.get("/api/admin/blocked", needAdmin(async (req, res) => {
+  const r = await db.q("SELECT phone, reason, order_id, created_at FROM blocked ORDER BY created_at DESC LIMIT 200");
+  res.json(r.rows);
+}));
+app.delete("/api/admin/blocked/:phone", needAdmin(async (req, res) => {
+  await db.q("DELETE FROM blocked WHERE phone=$1", [String(req.params.phone)]);
+  res.json({ ok: true });
 }));
 
 app.post("/api/admin/test-whatsapp", needAdmin(async (req, res) => {
@@ -541,6 +648,7 @@ function adminOrderView(o) {
     fee: o.fee, total: o.total, commission: o.commission,
     wavePhone: o.wave_phone,
     paymentMethod: o.payment_method,
+    payRef: o.pay_ref, payerPhone: o.payer_phone, autoPaid: o.auto_paid, checkedAt: o.checked_at, hasReceipt: !!o.has_receipt,
     cabineId: o.cabine_id, cabineName: o.cabine_name || null, cabinePhone: o.cabine_phone || null,
     statusLabel: STATUTS[o.status],
     paidClaimedAt: o.paid_claimed_at, paidAt: o.paid_at, cancelledAt: o.cancelled_at, confirmedBy: o.confirmed_by,
@@ -549,7 +657,9 @@ function adminOrderView(o) {
 }
 
 app.get("/api/admin/orders", needAdmin(async (req, res) => {
-  const sel = `SELECT o.*, c.name AS cabine_name, c.phone AS cabine_phone FROM orders o LEFT JOIN cabines c ON c.id=o.cabine_id`;
+  const sel = `SELECT o.*, c.name AS cabine_name, c.phone AS cabine_phone,
+    EXISTS (SELECT 1 FROM receipts rc WHERE rc.order_id=o.id) AS has_receipt
+    FROM orders o LEFT JOIN cabines c ON c.id=o.cabine_id`;
   const active = await db.q(
     `${sel} WHERE o.status IN ('paiement_a_verifier','disponible','attribuee','effectuee','a_verifier')
        OR (o.status='attente_paiement' AND o.created_at > now() - interval '48 hours')
@@ -583,6 +693,28 @@ app.post("/api/admin/orders/:id/action", needAdmin(async (req, res) => {
     terminer: { from: ["effectuee", "a_verifier"],
       set: "status='terminee', incident=NULL, confirmed_at=now(), confirmed_by='admin'" }
   };
+  // Contrôle a posteriori d'une commande envoyée automatiquement : paiement vu dans Wave / Orange Money
+  if (action === "paiement_controle") {
+    const r = await db.q("UPDATE orders SET checked_at=now(), updated_at=now() WHERE id=$1 AND auto_paid RETURNING *", [id]);
+    if (!r.rows[0]) return fail(res, 409, "Commande introuvable.");
+    await logEvent(db.q, id, "admin", "paiement_controle");
+    return res.json(adminOrderView(r.rows[0]));
+  }
+  // Faux paiement : on bloque les numéros du client, et on annule si aucune cabine n'a encore rechargé
+  if (action === "faux_paiement") {
+    const chk = await db.q("SELECT * FROM orders WHERE id=$1", [id]);
+    const o = chk.rows[0];
+    if (!o) return fail(res, 404, "Commande introuvable.");
+    for (const ph of new Set([o.payer_phone, o.wave_phone, o.phone].filter(Boolean))) {
+      await db.q(`INSERT INTO blocked(phone, reason, order_id) VALUES ($1, 'faux paiement', $2) ON CONFLICT (phone) DO NOTHING`, [ph, id]);
+    }
+    const r = await db.q(
+      `UPDATE orders SET status='annulee', incident='faux_paiement', cancelled_at=now(), checked_at=now(), updated_at=now()
+       WHERE id=$1 AND status IN ('attente_paiement','paiement_a_verifier','disponible') RETURNING *`, [id]);
+    await logEvent(db.q, id, "admin", "faux_paiement");
+    const fin = r.rows[0] || (await db.q("UPDATE orders SET checked_at=now() WHERE id=$1 RETURNING *", [id])).rows[0];
+    return res.json({ ...adminOrderView(fin), dejaRechargee: !r.rows[0] });
+  }
   const rule = rules[action];
   if (!rule) return fail(res, 400, "Action inconnue.");
   if (action === "paiement_recu") {
