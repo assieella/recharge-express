@@ -192,6 +192,33 @@ $("#cabForm").addEventListener("submit", async (e) => {
   } catch (x) { err.textContent = x.message; err.hidden = false; }
 });
 
+const editBlock = (c) => `
+        <form class="edit" data-edit hidden>
+          <label>Nom de la cabine<input name="name" value="${esc(c.name)}" maxlength="60" required></label>
+          <label>Gérant<input name="gerant" value="${esc(c.gerant || "")}" maxlength="60"></label>
+          <label>Commune<input name="commune" value="${esc(c.commune || "")}" maxlength="60"></label>
+          <label>Téléphone de la cabine<input name="phone" value="${fmtPhone(c.phone)}" inputmode="tel" required></label>
+          <label>Numéro Wave (paiements)<input name="wave_phone" value="${fmtPhone(c.wave_phone || c.phone)}" inputmode="tel"></label>
+          <div class="actions"><button class="btn go" type="submit">Enregistrer</button><button class="btn line" type="button" data-cancel>Annuler</button></div>
+        </form>`;
+const editButtons = `<button class="btn line" data-editbtn>Modifier</button><button class="btn stop" data-del>Supprimer</button>`;
+function wireEdit(card, id) {
+  const form = $("[data-edit]", card);
+  $("[data-editbtn]", card).addEventListener("click", () => { form.hidden = !form.hidden; if (!form.hidden) form.querySelector("input").focus(); });
+  $("[data-cancel]", card).addEventListener("click", () => { form.hidden = true; });
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const fd = Object.fromEntries(new FormData(form));
+    fd.phone = ciDigits(fd.phone); fd.wave_phone = ciDigits(fd.wave_phone);
+    try { await call(`/api/admin/cabines/${id}`, { method: "PATCH", body: { infos: fd } }); toast("Cabine modifiée."); loadCabines(); }
+    catch (x) { toast(x.message); }
+  });
+  twoStep($("[data-del]", card), "Confirmer la suppression", async () => {
+    try { await call(`/api/admin/cabines/${id}`, { method: "DELETE" }); toast("Cabine supprimée."); loadCabines(); }
+    catch (x) { toast(x.message); }
+  });
+}
+
 async function loadCabines() {
   try {
     const data = await call("/api/admin/cabines");
@@ -209,7 +236,8 @@ async function loadCabines() {
           <a class="btn line" href="tel:+225${c.phone}">Appeler</a>
           <button class="btn go" data-decide="valider">Valider</button>
           <button class="btn stop" data-decide="refuser">Refuser</button>
-        </div></div>`).join("");
+          <button class="btn line" data-editbtn>Modifier</button>
+        </div>${editBlock(c)}</div>`).join("");
     const actives = list.filter((c) => !c.pending);
     $("#cabList").innerHTML = pendHtml + (actives.length ? actives.map((c) => {
       const ops = c.operators.split(",");
@@ -224,7 +252,8 @@ async function loadCabines() {
           <button class="btn line" data-toggle>${c.active ? "Désactiver" : "Réactiver"}</button>
           <input type="text" inputmode="numeric" maxlength="6" placeholder="Nouveau code" data-pin style="max-width:9rem;padding:.5rem .8rem">
           <button class="btn line" data-setpin>Changer le code</button>
-        </div></div>`;
+        </div>
+        <div class="actions">${editButtons}</div>${editBlock(c)}</div>`;
     }).join("") : `<p class="empty">Aucune cabine. Commencez par créer la vôtre.</p>`);
     $$("[data-pend]").forEach((card) => $$("[data-decide]", card).forEach((b) => {
       const run = async () => {
@@ -236,6 +265,17 @@ async function loadCabines() {
       };
       if (b.dataset.decide === "refuser") twoStep(b, "Confirmer le refus", run); else b.addEventListener("click", run);
     }));
+    $$("[data-pend]").forEach((card) => {
+      const form = $("[data-edit]", card), id = card.dataset.pend;
+      $("[data-editbtn]", card).addEventListener("click", () => { form.hidden = !form.hidden; });
+      $("[data-cancel]", card).addEventListener("click", () => { form.hidden = true; });
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const fd = Object.fromEntries(new FormData(form)); fd.phone = ciDigits(fd.phone); fd.wave_phone = ciDigits(fd.wave_phone);
+        try { await call(`/api/admin/cabines/${id}`, { method: "PATCH", body: { infos: fd } }); toast("Inscription corrigée."); loadCabines(); }
+        catch (x) { toast(x.message); }
+      });
+    });
     $$("[data-cab]").forEach((card) => {
       const id = card.dataset.cab, c = actives.find((x) => String(x.id) === id);
       $$("[data-op]", card).forEach((cb) => cb.addEventListener("change", async () => {
@@ -251,6 +291,7 @@ async function loadCabines() {
         try { await call(`/api/admin/cabines/${id}`, { method: "PATCH", body: { pin: $("[data-pin]", card).value } }); toast("Code changé."); loadCabines(); }
         catch (e) { toast(e.message); }
       });
+      wireEdit(card, id);
     });
   } catch (e) { toast(e.message); }
 }

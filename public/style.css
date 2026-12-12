@@ -322,3 +322,9 @@ textarea{min-height:5rem;resize:vertical}
 .soon b{font-family:"Josefin Sans",sans-serif;font-size:1.35rem}
 .soon span{font-size:.95rem;opacity:.95}
 body.ferme .band{opacity:.55}
+
+/* Modifier une cabine (admin) */
+.edit{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:.6rem;margin-top:.8rem;padding-top:.8rem;border-top:2px dashed var(--line)}
+.edit label{display:flex;flex-direction:column;gap:.25rem;font-weight:800;font-size:.85rem}
+.edit input{padding:.55rem .8rem;border:2px solid var(--line);border-radius:.75rem;background:var(--field);font:inherit;font-weight:600}
+.edit .actions{grid-column:1/-1}

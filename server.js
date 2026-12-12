@@ -679,6 +679,25 @@ app.patch("/api/admin/cabines/:id", needAdmin(async (req, res) => {
     if (b.active) await db.q("UPDATE cabines SET non_honorees=0 WHERE id=$1", [id]);
     if (!b.active) await db.q("DELETE FROM sessions WHERE role='cabine' AND cabine_id=$1", [id]);
   }
+  if (b.infos) {
+    const f = b.infos;
+    const name = String(f.name || "").trim().slice(0, 60);
+    const gerant = String(f.gerant || "").trim().slice(0, 60);
+    const commune = String(f.commune || "").trim().slice(0, 60);
+    const phone = ciPhone(f.phone);
+    const wave = f.wave_phone ? ciPhone(f.wave_phone) : phone;
+    if (!name) return fail(res, 400, "Nom de la cabine requis.");
+    if (!phone) return fail(res, 400, "Numéro de la cabine invalide (10 chiffres, 01, 05 ou 07).");
+    if (!wave) return fail(res, 400, "Numéro Wave invalide (10 chiffres, 01, 05 ou 07).");
+    try {
+      const r = await db.q("UPDATE cabines SET name=$2, gerant=$3, commune=$4, phone=$5, wave_phone=$6 WHERE id=$1 RETURNING id",
+        [id, name, gerant || null, commune || null, phone, wave]);
+      if (!r.rows[0]) return fail(res, 404, "Cabine introuvable.");
+    } catch (e) {
+      if (String(e.message).includes("unique") || e.code === "23505") return fail(res, 409, "Ce numéro est déjà utilisé par une autre cabine.");
+      throw e;
+    }
+  }
   if (b.operators) {
     const ops = cleanOps(b.operators);
     if (!ops) return fail(res, 400, "Choisissez au moins un opérateur.");
@@ -691,6 +710,21 @@ app.patch("/api/admin/cabines/:id", needAdmin(async (req, res) => {
     await db.q("UPDATE cabines SET pin_hash=$2, pin_salt=$3 WHERE id=$1", [id, hashPin(pin, salt), salt]);
     await db.q("DELETE FROM sessions WHERE role='cabine' AND cabine_id=$1", [id]);
   }
+  res.json({ ok: true });
+}));
+
+// Supprimer une cabine (erreur d'inscription). Une cabine qui a déjà traité des commandes
+// ou reçu des règlements est gardée pour l'historique : on la désactive à la place.
+app.delete("/api/admin/cabines/:id", needAdmin(async (req, res) => {
+  const id = Number.parseInt(req.params.id, 10);
+  const used = await db.q(
+    `SELECT (SELECT COUNT(*) FROM orders WHERE cabine_id=$1)::int AS cmd,
+            (SELECT COUNT(*) FROM settlements WHERE cabine_id=$1)::int AS reg`, [id]);
+  const u = used.rows[0];
+  if (u.cmd || u.reg) return fail(res, 409, `Cette cabine a déjà ${u.cmd} commande(s) et ${u.reg} règlement(s) : elle ne peut pas être supprimée. Désactivez-la plutôt.`);
+  await db.q("DELETE FROM sessions WHERE role='cabine' AND cabine_id=$1", [id]);
+  const r = await db.q("DELETE FROM cabines WHERE id=$1 RETURNING id", [id]);
+  if (!r.rows[0]) return fail(res, 404, "Cabine introuvable.");
   res.json({ ok: true });
 }));
 
