@@ -131,20 +131,24 @@ function renderService(st) {
   $("#serviceNote").textContent = st.commandesOuvertes
     ? "Les clients peuvent passer commande."
     : "Les clients voient « Service bientôt disponible » et ne peuvent pas commander.";
-  if (!$("#serviceBtn").classList.contains("armed")) $("#serviceBtn").textContent = st.commandesOuvertes ? "Fermer les commandes" : "Ouvrir les commandes";
+  if (!$("#serviceBtn").disabled) $("#serviceBtn").textContent = st.commandesOuvertes ? "Fermer les commandes" : "Ouvrir les commandes";
   $("#waNote").textContent = st.notifWhatsApp
     ? "Notification WhatsApp activée : vous recevez un message à chaque inscription de cabine."
     : "Notification WhatsApp non configurée (variables CALLMEBOT_PHONE et CALLMEBOT_APIKEY dans Railway).";
 }
 $("#serviceBtn").addEventListener("click", async () => {
-  const b = $("#serviceBtn");
-  if (!b.classList.contains("armed")) {
-    b.classList.add("armed"); b.textContent = serviceOuvert ? "Confirmer la fermeture" : "Confirmer l'ouverture";
-    setTimeout(() => { b.classList.remove("armed"); loadOrders(); }, 4000); return;
-  }
-  b.classList.remove("armed");
-  try { await call("/api/admin/settings", { method: "POST", body: { commandesOuvertes: !serviceOuvert } }); toast("C'est fait."); }
-  catch (e) { toast(e.message); }
+  const b = $("#serviceBtn"), ouvrir = !serviceOuvert;
+  const ok = window.confirm(ouvrir
+    ? "Ouvrir les commandes ?\n\nLes clients pourront commander tout de suite. Vérifiez qu'au moins une cabine est disponible."
+    : "Fermer les commandes ?\n\nLes clients verront « Service bientôt disponible ».");
+  if (!ok) return;
+  b.disabled = true; b.textContent = "Un instant…";
+  try {
+    const r = await call("/api/admin/settings", { method: "POST", body: { commandesOuvertes: ouvrir } });
+    toast(r.commandesOuvertes ? "Commandes ouvertes ✅" : "Commandes fermées.");
+  } catch (e) {
+    $("#serviceNote").textContent = "Erreur : " + e.message; toast(e.message);
+  } finally { b.disabled = false; }
   loadOrders();
 });
 $("#waTestBtn").addEventListener("click", async () => {
